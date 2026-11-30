@@ -258,7 +258,8 @@ export class AnalogBoard {
       }
       const pts = p.holes.map(pointXY);
       if (THREE.includes(p.type)) {
-        if (Math.abs(x - pts[1].x) < 22 && y > pts[1].y - 30 && y < pts[1].y + 4) return p;
+        const bx = (pts[0].x + pts[1].x + pts[2].x) / 3, by = Math.min(...pts.map(q => q.y));
+        if (Math.abs(x - bx) < 22 && y > by - 30 && y < by + 4) return p;
         continue;
       }
       const [A, B] = pts;
@@ -679,10 +680,12 @@ export class AnalogBoard {
       return g;
     }
     const pts = p.holes.map(pointXY);
+    // a three-leg body sits over its legs; a leg dragged elsewhere bends out to its new hole
+    const body3 = () => { const x = (pts[0].x + pts[1].x + pts[2].x) / 3; return { x, y: Math.min(...pts.map(q => q.y)), ax: [x - P, x, x + P] }; };
     if (THREE.includes(p.type) && !['NPN', 'PNP'].includes(p.type)) {
       // TO-220 package: metal tab, black body, three legs
-      const mid = pts[1], top = mid.y - 30;
-      for (const q of pts) g.append(svg('line', { x1: q.x, y1: q.y, x2: q.x, y2: top + 22, class: 'a-lead' }));
+      const mid = body3(), top = mid.y - 30;
+      pts.forEach((q, i) => g.append(svg('line', { x1: q.x, y1: q.y, x2: mid.ax[i], y2: top + 22, class: 'a-lead' })));
       g.append(svg('rect', { x: mid.x - 19, y: top - 9, width: 38, height: 11, rx: 2, class: 'a-tab' }));
       g.append(svg('circle', { cx: mid.x, cy: top - 3.5, r: 2.6, class: 'a-tabhole' }));
       g.append(svg('rect', { x: mid.x - 19, y: top + 1, width: 38, height: 22, rx: 2, class: 'a-to220' }));
@@ -691,10 +694,9 @@ export class AnalogBoard {
       return g;
     }
     if (p.type === 'NPN' || p.type === 'PNP') {
-      const [c, b, e] = pts;
-      const top = b.y - 22;
-      for (const q of pts) g.append(svg('line', { x1: q.x, y1: q.y, x2: q.x, y2: top + 10, class: 'a-lead' }));
-      g.append(svg('path', { d: `M${c.x - 6},${top + 12} V${top + 4} A13,10 0 0 1 ${e.x + 6},${top + 4} V${top + 12} Z`, class: 'a-to92' }));
+      const b = body3(), top = b.y - 22;
+      pts.forEach((q, i) => g.append(svg('line', { x1: q.x, y1: q.y, x2: b.ax[i], y2: top + 10, class: 'a-lead' })));
+      g.append(svg('path', { d: `M${b.x - P - 6},${top + 12} V${top + 4} A13,10 0 0 1 ${b.x + P + 6},${top + 4} V${top + 12} Z`, class: 'a-to92' }));
       const t = svg('text', { x: b.x, y: top + 6, class: 'a-partlab inv' }); t.textContent = p.type === 'NPN' ? '547' : '557'; g.append(t);
       ['C', 'B', 'E'].forEach((L, i) => { const tt = svg('text', { x: pts[i].x, y: pts[i].y + 11, class: 'a-pin' }); tt.textContent = L; g.append(tt); });
       return g;
