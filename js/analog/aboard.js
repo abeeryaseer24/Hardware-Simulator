@@ -310,7 +310,8 @@ export class AnalogBoard {
         const dx = e.clientX - down.x, dy = e.clientY - down.y;
         if (!down.moved && dx * dx + dy * dy > 30) down.moved = true;
         if (down.moved) {
-          if (down.force || this.readonly || (!down.pt && !down.part)) {
+          // a leg grabbed on its bare wire has no hole under the pointer, but it still drags
+          if (down.force || this.readonly || (!down.pt && !down.part && !down.lead)) {
             if (down.force || this.dragPans()) {
               const r = s.getBoundingClientRect(), k = down.vb.w / r.width;
               this.vb.x = down.vb.x - dx * k; this.vb.y = down.vb.y - dy * k; this.applyView();
