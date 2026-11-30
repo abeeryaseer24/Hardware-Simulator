@@ -474,7 +474,8 @@ function renderParts() {
   const items = [el('div', { id: 'myInspectBox' })];
   const QUICK = [
     ['330 Ω', { type: 'R', value: 330 }], ['1 kΩ', { type: 'R', value: 1000 }], ['10 kΩ', { type: 'R', value: 10000 }],
-    ['100 nF', { type: 'C', value: 100e-9 }], ['10 µF', { type: 'CE', value: 10e-6 }], ['LED', { type: 'LED', color: 'red' }],
+    ['100 nF', { type: 'C', value: 100e-9 }], ['10 µF', { type: 'CE', value: 10e-6 }],
+    ['Red LED', { type: 'LED', color: 'red' }], ['Green LED', { type: 'LED', color: 'green' }], ['Blue LED', { type: 'LED', color: 'blue' }],
     ['1N4007', { type: 'D' }], ['BC547', { type: 'NPN' }], ['741', { type: 'OA' }],
     ...(WORKBENCH ? [['555', { type: 'NE555' }], ['7400', { type: 'IC', chip: '7400' }], ['7404', { type: 'IC', chip: '7404' }], ['7408', { type: 'IC', chip: '7408' }], ['7432', { type: 'IC', chip: '7432' }]] : []),
   ];
@@ -503,14 +504,17 @@ function renderParts() {
     }
     items.push(grid);
   }
-  const BIN = [['Passive', ['R', 'C', 'CE', 'L']], ['Diodes', ['D', 'LED', 'Z']], ['Transistors', ['NPN', 'PNP', 'BD139', 'IRF540']], ['ICs', ['OA', 'LM358', 'NE555', 'LM7805']]];
+  const BIN = [['Passive', ['R', 'C', 'CE', 'L']], ['Diodes', ['D', 'LED:red', 'LED:green', 'LED:blue', 'LED', 'Z']], ['Transistors', ['NPN', 'PNP', 'BD139', 'IRF540']], ['ICs', ['OA', 'LM358', 'NE555', 'LM7805']]];
   const bin = el('div');
   BIN.forEach(([group, types], gi) => {
     const d = el('details', { class: 'side-group', open: gi < 2 || !exp }, el('summary', {}, group, el('span', { class: 'count' }, String(types.length))));
     const grid = el('div', { class: 'parts-grid', style: 'margin:4px 0 8px' });
-    for (const type of types) {
+    for (const item of types) {
+      // 'LED:green' is a ready-made coloured LED; plain 'LED' keeps the colour picker
+      const [type, color] = item.split(':');
+      if (color) { grid.append(partButton(type, null, color, `${color[0].toUpperCase()}${color.slice(1)} LED`)); continue; }
       picks[type] ??= { value: PARTS[type].def, color: 'red' };
-      grid.append(partButton(type, null, null, PARTS[type].name, true));
+      grid.append(partButton(type, null, null, type === 'LED' ? 'LED, any colour' : PARTS[type].name, true));
     }
     d.append(grid);
     bin.append(d);
@@ -557,7 +561,7 @@ function partButton(type, value, color, label, withValue, chip) {
       showBoardForPlacing();
       $('#myStatus').textContent = isDip(type) ? 'Tap where the chip should straddle the channel.' : THREE.includes(type) ? `Tap the hole for the middle leg (${LEG_NAMES[type][1]}).` : 'Tap a hole to drop it in, or drag from one hole to another. Esc stops placing.';
     },
-  }, el('span', { class: 'ico', html: `<svg viewBox="0 0 48 22">${ICONS[type] || ICONS.OA}</svg>` }), el('span', { class: 'nm' }, label));
+  }, el('span', { class: 'ico', html: `<svg viewBox="0 0 48 22">${type === 'LED' && color ? ICONS.LED.replace('#ff3b30', LED_RGB[color] || LED_RGB.red) : ICONS[type] || ICONS.OA}</svg>` }), el('span', { class: 'nm' }, label));
   row.append(btn);
   if (withValue && (VALUE_PRESETS[type] || type === 'LED')) {
     const apply = () => { if (btn.getAttribute('aria-pressed') === 'true') myBench.board.setPlace({ type, value: pk.value, color: pk.color }); };
