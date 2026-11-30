@@ -457,7 +457,7 @@ const ICONS = {
   CE: '<path d="M2 11h12M34 11h12" stroke="#8a8a8a" stroke-width="2"/><rect x="14" y="5" width="20" height="12" rx="2" fill="#1d3a78"/><rect x="29" y="5" width="3" height="12" fill="#cfd8e8"/>',
   L: '<path d="M2 11h12M34 11h12" stroke="#8a8a8a" stroke-width="2"/><rect x="14" y="6" width="20" height="10" rx="4" fill="#2e7d4f"/>',
   D: '<path d="M2 11h14M32 11h14" stroke="#8a8a8a" stroke-width="2"/><rect x="16" y="7.5" width="16" height="7" rx="2" fill="#222"/><rect x="27" y="7.5" width="2.5" height="7" fill="#cfcfcf"/>',
-  LED: '<path d="M2 11h16M30 11h16" stroke="#8a8a8a" stroke-width="2"/><circle cx="24" cy="11" r="7" fill="#ff3b30"/>',
+  LED: '<path d="M21.5 15v7M26.5 15v5" stroke="#8a8a8a" stroke-width="2"/><path d="M19 14V7.5a5 5 0 0 1 10 0V14z" fill="#ff3b30"/><rect x="18" y="13" width="12" height="2.5" fill="#ff3b30"/>',
   Z: '<path d="M2 11h14M32 11h14" stroke="#8a8a8a" stroke-width="2"/><rect x="16" y="7.5" width="16" height="7" rx="2" fill="#d98a3a"/><rect x="27" y="7.5" width="2.5" height="7" fill="#222"/>',
   NPN: '<path d="M17 18v-6M24 18v-6M31 18v-6" stroke="#8a8a8a" stroke-width="2"/><path d="M15 13V8a9 7 0 0 1 18 0v5z" fill="#222"/>',
   PNP: '<path d="M17 18v-6M24 18v-6M31 18v-6" stroke="#8a8a8a" stroke-width="2"/><path d="M15 13V8a9 7 0 0 1 18 0v5z" fill="#333"/>',
@@ -561,7 +561,7 @@ function partButton(type, value, color, label, withValue, chip) {
       showBoardForPlacing();
       $('#myStatus').textContent = isDip(type) ? 'Tap where the chip should straddle the channel.' : THREE.includes(type) ? `Tap the hole for the middle leg (${LEG_NAMES[type][1]}).` : 'Tap a hole to drop it in, or drag from one hole to another. Esc stops placing.';
     },
-  }, el('span', { class: 'ico', html: `<svg viewBox="0 0 48 22">${type === 'LED' && color ? ICONS.LED.replace('#ff3b30', LED_RGB[color] || LED_RGB.red) : ICONS[type] || ICONS.OA}</svg>` }), el('span', { class: 'nm' }, label));
+  }, el('span', { class: 'ico', html: `<svg viewBox="0 0 48 22">${type === 'LED' && color ? ICONS.LED.replaceAll('#ff3b30', LED_RGB[color] || LED_RGB.red) : ICONS[type] || ICONS.OA}</svg>` }), el('span', { class: 'nm' }, label));
   row.append(btn);
   if (withValue && (VALUE_PRESETS[type] || type === 'LED')) {
     const apply = () => { if (btn.getAttribute('aria-pressed') === 'true') myBench.board.setPlace({ type, value: pk.value, color: pk.color }); };
