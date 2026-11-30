@@ -46,6 +46,19 @@ function resistorBands(v) {
   return [BAND[d1], BAND[d2], m];
 }
 
+// a 5 mm LED stands up out of the board: a dome above its two holes, legs bent down into them
+function ledGeom(p) {
+  const [A, B] = p.holes.map(pointXY);
+  const cx = (A.x + B.x) / 2, base = Math.min(A.y, B.y) - 22;
+  const s = A.x <= B.x ? 1 : -1;            // anode leg (holes[0]) comes out of the side facing its hole
+  return { A, B, cx, base, top: base - 21, att: [cx - 3.5 * s, cx + 3.5 * s] };
+}
+function segDist(x, y, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
+  const k = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l2));
+  return Math.hypot(x - (a.x + k * dx), y - (a.y + k * dy));
+}
+
 export class AnalogBoard {
   static count = 0;
   constructor(host, trainer, hooks) {
@@ -240,6 +253,12 @@ export class AnalogBoard {
   legAt(x, y) {
     const part = this.hitPart(x, y);
     if (!part || isDip(part.type) || THREE.includes(part.type)) return null;
+    if (part.type === 'LED') {
+      const L = ledGeom(part);
+      if (y < L.base) return null;            // on the dome: move the whole LED
+      const d = [L.A, L.B].map((q, i) => segDist(x, y, q, { x: L.att[i], y: L.base }));
+      return { part, idx: d[0] <= d[1] ? 0 : 1 };
+    }
     const [A, B] = part.holes.map(pointXY);
     const len = Math.hypot(B.x - A.x, B.y - A.y) || 1;
     const along = ((x - A.x) * (B.x - A.x) + (y - A.y) * (B.y - A.y)) / len;
@@ -260,6 +279,12 @@ export class AnalogBoard {
       if (THREE.includes(p.type)) {
         const bx = (pts[0].x + pts[1].x + pts[2].x) / 3, by = Math.min(...pts.map(q => q.y));
         if (Math.abs(x - bx) < 22 && y > by - 30 && y < by + 4) return p;
+        continue;
+      }
+      if (p.type === 'LED') {
+        const L = ledGeom(p);
+        if (Math.abs(x - L.cx) < 10 && y > L.top - 2 && y < L.base + 2) return p;
+        if ([L.A, L.B].some((q, i) => Math.hypot(x - q.x, y - q.y) > 4 && segDist(x, y, q, { x: L.att[i], y: L.base }) < near)) return p;
         continue;
       }
       const [A, B] = pts;
@@ -493,7 +518,7 @@ export class AnalogBoard {
     const cands = [];
     if (ph.row === 'tp' || ph.row === 'tn') cands.push(holeId(ph.row === 'tp' ? 'b' : 'a', ph.col));
     else if (ph.row === 'bp' || ph.row === 'bn') cands.push(holeId(ph.row === 'bp' ? 'j' : 'i', ph.col));
-    else for (const dc of [4, -4, 3, -3, 5, -5, 2, -2, 6, -6]) if (ph.col + dc >= 0 && ph.col + dc < COLS) cands.push(holeId(ph.row, ph.col + dc));
+    else for (const dc of pl.type === 'LED' ? [2, -2, 1, -1, 3, -3] : [4, -4, 3, -3, 5, -5, 2, -2, 6, -6]) if (ph.col + dc >= 0 && ph.col + dc < COLS) cands.push(holeId(ph.row, ph.col + dc));
     const other = cands.find(h => free(h) && baseNode(h) !== baseNode(pt));
     if (!other) return { err: 'No room next to that hole. Try another spot, or drag from one hole to another to set the length.' };
     return { type: pl.type, holes: [pt, other], value: pl.value, color: pl.color };
@@ -699,6 +724,28 @@ export class AnalogBoard {
       g.append(svg('path', { d: `M${b.x - P - 6},${top + 12} V${top + 4} A13,10 0 0 1 ${b.x + P + 6},${top + 4} V${top + 12} Z`, class: 'a-to92' }));
       const t = svg('text', { x: b.x, y: top + 6, class: 'a-partlab inv' }); t.textContent = p.type === 'NPN' ? '547' : '557'; g.append(t);
       ['C', 'B', 'E'].forEach((L, i) => { const tt = svg('text', { x: pts[i].x, y: pts[i].y + 11, class: 'a-pin' }); tt.textContent = L; g.append(tt); });
+      return g;
+    }
+    if (p.type === 'LED') {
+      const L = ledGeom(p), col = LED_RGB[p.color] || LED_RGB.red;
+      const { cx, base, top } = L;
+      // legs: a short stub straight out of the hole, then bent over to the body
+      [L.A, L.B].forEach((q, i) => g.append(svg('path', { d: `M${q.x},${q.y} V${Math.max(base + 4, q.y - 9)} L${L.att[i]},${base}`, class: 'a-lead' })));
+      for (const q of pts) g.append(svg('circle', { cx: q.x, cy: q.y, r: 2.2, class: 'a-foot' }));
+      const body = svg('g');
+      body.append(svg('circle', { cx, cy: top + 9, r: 19, fill: col, class: 'a-glow', 'data-glow': p.id }));
+      // rim with the flat on the cathode side, then the dome
+      const k = L.att[0] < cx ? 1 : -1;
+      body.append(svg('path', { d: `M${cx - 9.5 * k},${base} V${base - 3.2} H${cx + 8 * k} V${base} Z`, fill: col, class: 'a-led a-ledrim' }));
+      body.append(svg('path', { d: `M${cx - 7.5},${base - 3} V${top + 7.5} A7.5,7.5 0 0 1 ${cx + 7.5},${top + 7.5} V${base - 3} Z`, fill: col, class: 'a-led' }));
+      body.append(svg('path', { d: `M${cx - 4.5},${base - 6} V${top + 8} A4.5,4.5 0 0 1 ${cx - 1},${top + 3.6}`, class: 'a-ledshine' }));
+      g.append(body);
+      ['A', 'K'].forEach((t, i) => { const tt = svg('text', { x: pts[i].x, y: pts[i].y + 11, class: 'a-pin' }); tt.textContent = t; g.append(tt); });
+      if (!ghost && (sel || this.showLabels)) {
+        const t = svg('text', { x: cx, y: top - 5, class: 'a-partlab' });
+        t.textContent = `${p.ref} ${partLabel(p)}`;
+        g.append(t);
+      }
       return g;
     }
     const [A, B] = pts;

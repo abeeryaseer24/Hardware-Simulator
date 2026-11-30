@@ -25,7 +25,7 @@
 /* parts on the breadboard */
 .apart { cursor: pointer; }
 .apart.is-ghost { opacity: .6; pointer-events: none; }
-.a-lead { stroke: #9aa3a8; stroke-width: 2; stroke-linecap: round; }
+.a-lead { stroke: #9aa3a8; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 .a-foot { fill: #c9ced1; }
 .a-res { fill: #dcc493; stroke: #8a7346; stroke-width: .8; }
 .a-cer { fill: #c9772f; stroke: #7a4214; stroke-width: .8; }
@@ -37,6 +37,8 @@
 .a-band { fill: #d9d9d9; }
 .a-band.dark { fill: #222; }
 .a-led { stroke: rgba(0, 0, 0, .45); stroke-width: 1; }
+.a-ledrim { filter: brightness(.82); }
+.a-ledshine { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
 .a-glow { opacity: 0; filter: blur(4px); pointer-events: none; }
 .a-to92 { fill: #222; stroke: #000; }
 .a-partlab { fill: #10241c; font: 600 8px var(--f-mono); text-anchor: middle; paint-order: stroke; stroke: rgba(255, 255, 255, .85); stroke-width: 2.5px; pointer-events: none; }
