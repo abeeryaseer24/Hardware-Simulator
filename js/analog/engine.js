@@ -464,3 +464,110 @@ function nmos(vgs, vds, e) {
   if (flip) return { id: -id, gm: -gm, gds: gm + gds };
   return { id, gm, gds };
 }
+
+// ---------------------------------------------------------------- small-signal AC analysis
+// Linearises every part at the operating point the circuit is in now (run
+// dcOperatingPoint first), then solves the complex MNA system at each frequency with
+// `src` as a 1 V AC source and every other source set to zero. Op-amps get a single-pole
+// open-loop gain with the given gain-bandwidth product (1 MHz for the 741 and LM358).
+export function acSweep(c, src, freqs, points, { gbw = 1e6 } = {}) {
+  if (c.dirty) c.compile();
+  const N = c.size, nn = c.nNodes;
+  const idx = points.map(p => c.nodeOf(p));
+  const out = [];
+  for (const f of freqs) {
+    const w = 2 * Math.PI * f;
+    const Ar = Array.from({ length: N }, () => new Float64Array(N)), Ai = Array.from({ length: N }, () => new Float64Array(N));
+    const br = new Float64Array(N), bi = new Float64Array(N);
+    const add = (i, j, gr, gi = 0) => { if (i >= 0 && j >= 0) { Ar[i][j] += gr; Ai[i][j] += gi; } };
+    const y = (a, b, gr, gi = 0) => { add(a, a, gr, gi); add(b, b, gr, gi); add(a, b, -gr, -gi); add(b, a, -gr, -gi); };
+    for (let i = 0; i < nn; i++) Ar[i][i] += 1e-12;
+    for (const e of c.els) {
+      const [a, b, d] = e._n, s = e._st;
+      switch (e.type) {
+        case 'R': y(a, b, 1 / Math.max(e.value, 1e-6)); break;
+        case 'C': y(a, b, 0, w * e.value); break;
+        case 'L': { const z = w * e.value; y(a, b, 0, -1 / Math.max(z, 1e-12)); break; }
+        case 'DRV': add(a, a, 1 / e.r); break;
+        case 'VM': y(a, b, 1e-9); break;
+        case 'SW': if (!e.closed) y(a, b, 1e-12); break;
+        case 'V': case 'AC': case 'AM': {
+          const k = e._k;
+          if (b >= 0) { Ar[b][k] += 1; Ar[k][b] += 1; }
+          if (a >= 0) { Ar[a][k] -= 1; Ar[k][a] -= 1; }
+          br[k] = e === src ? 1 : 0;
+          break;
+        }
+        case 'D': case 'LED': case 'Z': {
+          const p = diodeParams(e), vd = s.vd ?? 0;
+          let g = junction(vd, p)[1];
+          if (e.type === 'Z') g += junction(-(vd + e.vz - ZOFF), p)[1];
+          y(a, b, g + 1e-12);
+          break;
+        }
+        case 'NPN': case 'PNP': {
+          const is = 1e-14, vbe = s.vbe ?? 0, vbc = s.vbc ?? 0;
+          const gf = (is / VT) * Math.exp(vbe / VT) + 1e-12, gr = (is / VT) * Math.exp(vbc / VT) + 1e-12;
+          const dIc = { be: gf, bc: -gr * 2 }, dIb = { be: gf / e.beta, bc: gr };
+          const J = { c: { b: dIc.be + dIc.bc, c: -dIc.bc, e: -dIc.be }, b: { b: dIb.be + dIb.bc, c: -dIb.bc, e: -dIb.be } };
+          J.e = { b: -(J.c.b + J.b.b), c: -(J.c.c + J.b.c), e: -(J.c.e + J.b.e) };
+          const nodeOf = { b: a, c: b, e: d };
+          for (const r of ['c', 'b', 'e']) for (const q of ['b', 'c', 'e']) add(nodeOf[r], nodeOf[q], J[r][q]);
+          break;
+        }
+        case 'NMOS': {
+          const m = nmos(s.vgs ?? 0, s.vds ?? 0, e);
+          y(b, d, 1e-9);
+          add(b, a, m.gm); add(b, b, m.gds); add(b, d, -(m.gm + m.gds));
+          add(d, a, -m.gm); add(d, b, -m.gds); add(d, d, m.gm + m.gds);
+          break;
+        }
+        case 'OA': {
+          const k = e._k, Aol = 1e5;
+          const vs = e.vhi != null ? (e.vhi - e.vlo) / 2 : e.vsat, vm = e.vhi != null ? (e.vhi + e.vlo) / 2 : 0;
+          const th = Math.tanh((Aol * ((s.vd ?? 0) - vm / Aol)) / vs);
+          const a0 = Aol * (1 - th * th);
+          // A(jw) = a0 / (1 + j w/wp), wp = 2π·gbw/Aol ; row: v_out − A·(v+ − v−) = 0
+          const x = w / (2 * Math.PI * gbw / Aol), den = 1 + x * x;
+          const gRe = a0 / den, gIm = -a0 * x / den;
+          if (d >= 0) { Ar[d][k] += 1; Ar[k][d] += 1; }
+          if (b >= 0) { Ar[k][b] -= gRe; Ai[k][b] -= gIm; }
+          if (a >= 0) { Ar[k][a] += gRe; Ai[k][a] += gIm; }
+          break;
+        }
+      }
+    }
+    const x = solveComplex(Ar, Ai, br, bi);
+    out.push({ f, v: idx.map(i => (x && i != null && i >= 0 ? [x.re[i], x.im[i]] : [0, 0])) });
+  }
+  return out;
+}
+
+function solveComplex(Ar, Ai, br, bi) {
+  const n = br.length;
+  for (let c = 0; c < n; c++) {
+    let piv = c, best = 0;
+    for (let r = c; r < n; r++) { const m = Ar[r][c] * Ar[r][c] + Ai[r][c] * Ai[r][c]; if (m > best) { best = m; piv = r; } }
+    if (best < 1e-36) return null;
+    if (piv !== c) { [Ar[c], Ar[piv]] = [Ar[piv], Ar[c]]; [Ai[c], Ai[piv]] = [Ai[piv], Ai[c]]; [br[c], br[piv]] = [br[piv], br[c]]; [bi[c], bi[piv]] = [bi[piv], bi[c]]; }
+    const pr = Ar[c][c], pi = Ai[c][c], pm = pr * pr + pi * pi;
+    for (let r = c + 1; r < n; r++) {
+      const ar = Ar[r][c], ai = Ai[r][c];
+      if (!ar && !ai) continue;
+      const fr = (ar * pr + ai * pi) / pm, fi = (ai * pr - ar * pi) / pm; // f = A[r][c] / A[c][c]
+      for (let k = c; k < n; k++) {
+        const cr = Ar[c][k], ci = Ai[c][k];
+        Ar[r][k] -= fr * cr - fi * ci; Ai[r][k] -= fr * ci + fi * cr;
+      }
+      br[r] -= fr * br[c] - fi * bi[c]; bi[r] -= fr * bi[c] + fi * br[c];
+    }
+  }
+  const re = new Float64Array(n), im = new Float64Array(n);
+  for (let r = n - 1; r >= 0; r--) {
+    let sr = br[r], si = bi[r];
+    for (let k = r + 1; k < n; k++) { sr -= Ar[r][k] * re[k] - Ai[r][k] * im[k]; si -= Ar[r][k] * im[k] + Ai[r][k] * re[k]; }
+    const pr = Ar[r][r], pi = Ai[r][r], pm = pr * pr + pi * pi;
+    re[r] = (sr * pr + si * pi) / pm; im[r] = (si * pr - sr * pi) / pm;
+  }
+  return { re, im };
+}
