@@ -1,0 +1,12 @@
+{
+  "name": "benchnote-tests",
+  "private": true,
+  "description": "Development-only regression tests. The site itself has no build step and does not use this folder.",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}
