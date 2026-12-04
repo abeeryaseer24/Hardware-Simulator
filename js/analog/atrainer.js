@@ -4,7 +4,7 @@ import { CHIPS } from '../digital/chips.js';
 import { COLS, ROWS, TOP_ROWS, BOT_ROWS, RAIL_ROWS, colX, holeId } from '../digital/model.js';
 
 export { COLS, ROWS, TOP_ROWS, BOT_ROWS, RAIL_ROWS, colX, holeId };
-export const VIEW = { w: 1010, h: 700 };
+export const VIEW = { w: 1010, h: 880 };
 
 // ---------------------------------------------------------------- instrument terminals
 export const APADS = {};
@@ -38,6 +38,19 @@ pad('ccn', 690, 556, 'I −', 'cc');
 pad('pot1', 790, 556, '1', 'pot');
 pad('potw', 850, 556, 'W', 'pot');
 pad('pot3', 910, 556, '3', 'pot');
+// moving-iron AC meters (bottom row): no polarity marks, like the real instruments
+pad('acvA', 330, 842, 'V~', 'acv');
+pad('acvB', 390, 842, 'V~', 'acv');
+pad('acaA', 810, 842, 'A~', 'aca');
+pad('acaB', 870, 842, 'A~', 'aca');
+
+// ranges of the moving-iron meters and modes of the multimeter's selector
+export const ACV_RANGES = [3, 15, 30];
+export const ACA_RANGES = [0.01, 0.1, 1];
+export const DMM_MODES = { dcv: 'V⎓', acv: 'V~', ohm: 'Ω', cont: '•))' };
+// the multimeter's resistance ranges use a 1 V test source behind 10 kΩ, like a real meter's
+// low-voltage ohms circuit; the reading is R = Rs·V / (V0 − V)
+export const OHM_V0 = 1, OHM_RS = 10000, OHM_OL = 40e6;
 
 export const railHasHole = (c) => c % 6 !== 5;
 
@@ -59,7 +72,7 @@ export function baseNode(id) {
 export function describePoint(id) {
   const p = parsePoint(id);
   if (!p) return id;
-  if (p.kind === 'pad') return APADS[id].label + ({ pwr: ' supply', gnd: '', fg: ' (function generator)', dmm: ' (multimeter)', amm: '', scope: ' (scope)', sw: ' switch', cc: ' (current source)', pot: ' (pot)' }[p.group] || '');
+  if (p.kind === 'pad') return APADS[id].label + ({ pwr: ' supply', gnd: '', fg: ' (function generator)', dmm: ' (multimeter)', amm: '', scope: ' (scope)', sw: ' switch', cc: ' (current source)', pot: ' (pot)', acv: ' (AC voltmeter)', aca: ' (AC ammeter)' }[p.group] || '');
   if (RAIL_ROWS.includes(p.row)) return `${{ tp: 'top +', tn: 'top −', bp: 'bottom +', bn: 'bottom −' }[p.row]} rail, col ${p.col + 1}`;
   return `hole ${p.row}${p.col + 1}`;
 }
@@ -140,7 +153,19 @@ export const DEFAULT_SETTINGS = () => ({
   power: true, var1: 5, var2: 5,
   fg: { wave: 'sine', freq: 1000, amp: 1, offset: 0 },
   cc: 0.005, pot: { r: 10000, pos: 0.5 }, s1: false, s2: false,
+  dmm: 'dcv', acv: 15, aca: 0.1, realistic: false,
 });
+
+// Realistic mode: a fixed, repeatable spread per part (from its reference), so a 1 k
+// resistor stays the same 1 k for the whole session. Returns a number in about [-1, 1].
+export function spread(key) {
+  let h = 2166136261;
+  for (const ch of String(key)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const u1 = ((h >>> 0) % 10007) / 10007 + 1e-6, u2 = ((Math.imul(h, 2654435761) >>> 0) % 10009) / 10009;
+  const g = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); // normal, σ = 1
+  return Math.max(-1, Math.min(1, g / 2.5)); // ±1 ≈ 2.5σ, like a tolerance band
+}
+export const TOL = { R: 0.05, C: 0.1, CE: 0.2, L: 0.1 };
 
 export class AnalogTrainer {
   constructor() {
@@ -171,6 +196,8 @@ export class AnalogTrainer {
   addPart(p) {
     const def = PARTS[p.type];
     const part = { id: 'p' + this.nextId++, ref: p.ref || this.nextRef(p.type), type: p.type, holes: p.holes, col: p.col, chip: p.chip, value: p.value ?? def.def, color: p.color || 'red' };
+    if (p.damaged) part.damaged = p.damaged; // burnt in Realistic mode: visible
+    if (p.open) part.open = true;            // a hidden internal break (find-the-fault)
     this.parts.push(part);
     this.dirty = true;
     return part;
@@ -184,7 +211,7 @@ export class AnalogTrainer {
   serialize() {
     return {
       v: 1,
-      parts: this.parts.map(({ ref, type, holes, col, chip, value, color }) => ({ ref, type, holes, col, chip, value, color })),
+      parts: this.parts.map(({ ref, type, holes, col, chip, value, color, damaged, open }) => ({ ref, type, holes, col, chip, value, color, ...(damaged ? { damaged } : {}), ...(open ? { open } : {}) })),
       wires: this.wires.map(({ a, b, color }) => ({ a, b, color })),
       settings: structuredClone(this.settings),
     };
@@ -241,6 +268,21 @@ export class AnalogTrainer {
     }
     const dmm = { type: 'VM', p: [P('dmmC'), P('dmmV')] };
     els.push(dmm);
+    const real = !!s.realistic;
+    const dmmUsed = (usage.get(node('dmmV')) || 0) > 0 && (usage.get(node('dmmC')) || 0) > 0;
+    if (dmmUsed && (s.dmm === 'ohm' || s.dmm === 'cont')) {
+      // ohmmeter: its own test source drives a small current through the part
+      const inner = [-20, -20];
+      els.push({ type: 'V', value: OHM_V0, p: [P('dmmC'), inner] }, { type: 'R', value: OHM_RS, p: [inner, P('dmmV')] });
+    } else if (dmmUsed && real) els.push({ type: 'R', value: 10e6, p: [P('dmmC'), P('dmmV')] }); // 10 MΩ input
+    // moving-iron AC voltmeter: high resistance when ideal; in Realistic mode its coil draws
+    // current (modelled as 1 kΩ per volt of range)
+    const acv = { type: 'VM', p: [P('acvB'), P('acvA')] };
+    els.push(acv);
+    if (real && (usage.get(node('acvA')) || 0) > 0 && (usage.get(node('acvB')) || 0) > 0) els.push({ type: 'R', value: 1000 * s.acv, p: [P('acvB'), P('acvA')] });
+    let aca = null;
+    { const inN = node('acaA'), outN = node('acaB');
+      if (inN !== outN && (usage.get(inN) || usage.get(outN))) { aca = { type: 'AM', p: [pt(inN), pt(outN)] }; els.push(aca); } }
     const amms = {};
     for (const a of ['a1', 'a2']) {
       const inN = node(a + 'in'), outN = node(a + 'out');
@@ -272,10 +314,14 @@ export class AnalogTrainer {
       const n = h.map(node);
       if (!isDip(p.type) && new Set(n).size < n.length) issues.push({ level: 'warn', text: `${p.ref} has two leads in the same strip, so it is shorted out and does nothing.` });
       let e = null;
+      const val = real && TOL[p.type] ? p.value * (1 + TOL[p.type] * spread(p.ref + p.type)) : p.value;
+      const broken = p.open || (p.damaged && p.type !== 'CE');
+      if (broken) { this.partEls.set(p.id, null); continue; } // open inside: conducts nothing
+      if (p.damaged && p.type === 'CE') { e = { type: 'R', value: 47, p: [P(h[0]), P(h[1])], partId: p.id }; els.push(e); this.partEls.set(p.id, e); continue; } // vented: leaky
       switch (p.type) {
-        case 'R': e = { type: 'R', value: p.value, p: [P(h[0]), P(h[1])] }; break;
-        case 'C': case 'CE': e = { type: 'C', value: p.value, p: [P(h[0]), P(h[1])] }; break;
-        case 'L': e = { type: 'L', value: p.value, p: [P(h[0]), P(h[1])] }; break;
+        case 'R': e = { type: 'R', value: val, p: [P(h[0]), P(h[1])] }; break;
+        case 'C': case 'CE': e = { type: 'C', value: val, p: [P(h[0]), P(h[1])] }; break;
+        case 'L': e = { type: 'L', value: val, p: [P(h[0]), P(h[1])] }; break;
         case 'D': e = { type: 'D', p: [P(h[0]), P(h[1])] }; break;
         case 'LED': e = { type: 'LED', color: p.color, p: [P(h[0]), P(h[1])] }; break;
         case 'Z': e = { type: 'Z', vz: p.value, p: [P(h[0]), P(h[1])] }; break;
@@ -353,6 +399,8 @@ export class AnalogTrainer {
       if (e) { e.partId = p.id; els.push(e); this.partEls.set(p.id, e); }
     }
     this.dmmEl = dmm;
+    this.acvEl = acv;
+    this.acaEl = aca;
     this.ammEls = amms;
     this.potEls = potEls;
     this.compileIssues = issues;
@@ -392,8 +440,17 @@ export class AnalogTrainer {
 
   readings() {
     const dmmOn = this.connected('dmmV') && this.connected('dmmC');
+    const acvOn = this.connected('acvA') && this.connected('acvB');
+    let ohm = null;
+    if (dmmOn && (this.settings.dmm === 'ohm' || this.settings.dmm === 'cont')) {
+      const v = this.dmmEl.reading ?? 0;
+      ohm = v >= OHM_V0 * 0.99975 ? Infinity : Math.max(0, OHM_RS * v / (OHM_V0 - v));
+    }
     return {
       dmm: dmmOn ? this.dmmEl.reading ?? 0 : null,
+      ohm,
+      acv: acvOn ? this.acvEl.reading ?? 0 : null,
+      aca: this.acaEl ? this.acaEl.cur ?? 0 : null,
       a1: this.ammEls.a1 ? this.ammEls.a1.cur ?? 0 : null,
       a2: this.ammEls.a2 ? this.ammEls.a2.cur ?? 0 : null,
       ch1: this.connected('ch1') ? this.voltage('ch1') : null,
@@ -413,6 +470,10 @@ export class AnalogTrainer {
   liveIssues() {
     if (this.dirty) this.compile();
     const out = [...(this.compileIssues || [])];
+    const s = this.settings;
+    if ((s.dmm === 'ohm' || s.dmm === 'cont') && s.power && this.connected('dmmV') && this.connected('dmmC'))
+      out.push({ level: 'warn', text: 'The multimeter is on resistance with the power on. An ohmmeter only reads true with the circuit switched off: the supply swamps its small test current.' });
+    for (const p of this.parts) if (p.damaged) out.push({ level: 'bad', text: `${p.ref} (${partLabel(p)}) is ${p.type === 'CE' ? 'vented: it was reverse-biased too hard and now leaks like a resistor' : 'burnt out and no longer conducts'}. Delete it and place a new one.` });
     for (const p of this.parts) {
       const st = this.partState(p);
       if (!st) continue;
