@@ -266,12 +266,11 @@ export class Circuit {
           case 'D': case 'LED': case 'Z': {
             const p = diodeParams(e);
             const vd = s.vd ?? 0;
-            let I = p.is * (Math.exp(vd / p.nvt) - 1);
-            let g = (p.is / p.nvt) * Math.exp(vd / p.nvt);
+            let [I, g] = junction(vd, p);
             if (e.type === 'Z') {
-              const ex = Math.exp(-(vd + e.vz - ZOFF) / p.nvt);
-              I -= p.is * ex;
-              g += (p.is / p.nvt) * ex;
+              const [Ir, gr] = junction(-(vd + e.vz - ZOFF), p);
+              I -= Ir + p.is;
+              g += gr;
             }
             g += 1e-12;
             const ieq = I - g * vd;
@@ -392,8 +391,8 @@ export class Circuit {
         case 'I': e.cur = e.value; break;
         case 'D': case 'LED': case 'Z': {
           const p = diodeParams(e);
-          let I = p.is * (Math.exp(vab / p.nvt) - 1);
-          if (e.type === 'Z') I -= p.is * Math.exp(-(vab + e.vz - ZOFF) / p.nvt);
+          let I = junction(vab, p)[0];
+          if (e.type === 'Z') I -= junction(-(vab + e.vz - ZOFF), p)[0] + p.is;
           e.cur = I;
           break;
         }
@@ -425,6 +424,17 @@ export class Circuit {
     for (const e of this.els) { e._st = {}; e.cur = 0; e.volt = 0; }
     this.dirty = true;
   }
+}
+
+// Shockley junction current and conductance. Above 10 A the curve continues as a straight
+// line, so a diode put straight across a supply still solves (and then burns out in
+// Realistic mode) instead of overflowing.
+const IMAX = 10;
+function junction(v, p) {
+  const vmax = p.nvt * Math.log(IMAX / p.is);
+  if (v <= vmax) { const ex = Math.exp(v / p.nvt); return [p.is * (ex - 1), (p.is / p.nvt) * ex]; }
+  const g = IMAX / p.nvt;
+  return [IMAX - p.is + g * (v - vmax), g];
 }
 
 function diodeParams(e) {
