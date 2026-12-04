@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hardware Lab · Benchnote</title>
+  <meta name="description" content="Transformer anatomy, open-circuit, short-circuit and polarity test wiring diagrams with step-by-step builds, a wire-it-yourself check, a results calculator and viva questions.">
+  <meta name="author" content="Talha Yaseer Abeer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#15191d">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/lab.css">
+  <link rel="stylesheet" href="css/guide.css">
+  <link rel="stylesheet" href="css/hardware.css">
+</head>
+<body class="lab-page hw-page">
+  <div class="lab">
+    <aside class="lab-side" id="side" aria-label="Hardware experiments">
+      <nav id="hwSide" class="tk-nav" aria-label="Experiment list"></nav>
+    </aside>
+    <main class="lab-main">
+      <header class="lab-head">
+        <div class="crumbs"><button class="btn btn--sm side-toggle" id="sideBtn">Experiments</button><span>Hardware Lab</span><span class="sep">/</span><span id="hwCrumb"></span></div>
+        <h1 id="hwTitle">Hardware Lab</h1>
+        <p class="aim" id="hwAim"></p>
+        <div class="lab-tabs" role="tablist" id="hwTabs" aria-label="Sections"></div>
+      </header>
+      <div class="lab-view hw-view" id="hwView"></div>
+    </main>
+  </div>
+  <script type="module" src="js/hardware.js"></script>
+</body>
+</html>
