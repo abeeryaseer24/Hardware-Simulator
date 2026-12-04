@@ -8,6 +8,7 @@ const NAV = [
   { href: 'practice.html', label: 'Practice', key: 'practice' },
   { href: 'digital.html', label: 'Digital Lab', key: 'digital' },
   { href: 'analog.html', label: 'Analog Lab', key: 'analog' },
+  { href: 'hardware.html', label: 'Hardware Lab', key: 'hardware' },
   { href: 'toolkit.html', label: 'Tools', key: 'toolkit' },
   {
     label: 'Learn', key: 'learn', items: [
@@ -107,6 +108,9 @@ export function mountChrome(active) {
     paint();
     document.dispatchEvent(new CustomEvent('themechange'));
   });
+
+  // folded intro lines on phones open with a tap
+  document.addEventListener('click', (e) => { const a = e.target.closest?.('.lab-head .aim'); if (a) a.classList.toggle('is-open'); });
 
   const host = document.createElement('div');
   host.className = 'toast-host';
