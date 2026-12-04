@@ -451,3 +451,30 @@ body.has-full { overflow: hidden; }
 .tool-group .tb-lock[aria-pressed="false"] { color: #f2c57a; }
 svg.is-spacepan, svg.is-spacepan * { cursor: grab !important; }
 svg.is-spacepan:active, svg.is-spacepan:active * { cursor: grabbing !important; }
+
+/* ---------- refinements, 2026-12 (remove this block to undo) ---------- */
+/* long intro lines fold to two lines on phones and one on short landscape screens; tap to read all */
+@media (max-width: 760px) {
+  .lab-head .aim { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+  .lab-head .aim.is-open { display: block; -webkit-line-clamp: unset; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  :root { --bar-h: 48px; }
+  .lab-head { padding-top: 8px; }
+  .lab-head h1 { font-size: 1.1rem; }
+  .crumbs { margin-bottom: 2px; }
+  .lab-head .aim { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 6px; cursor: pointer; }
+  .lab-head .aim.is-open { display: block; -webkit-line-clamp: unset; }
+}
+/* the swipeable board toolbar fades at its right edge while more buttons are out of sight */
+@property --tb-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes tb-fade { from { --tb-fade: 32px; } 92% { --tb-fade: 32px; } to { --tb-fade: 0px; } }
+@supports (animation-timeline: scroll()) {
+  @media (max-width: 760px) {
+    .pane-label .stage-toolbar {
+      -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--tb-fade)), transparent);
+      mask-image: linear-gradient(90deg, #000 calc(100% - var(--tb-fade)), transparent);
+      animation: tb-fade linear both; animation-timeline: scroll(self inline);
+    }
+  }
+}
