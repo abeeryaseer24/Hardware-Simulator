@@ -11,6 +11,7 @@ A free virtual breadboard for electrical and electronic engineering students. Bu
 | **Practice** | The main tool: one breadboard with every part, digital chips (simulated as real driven pins) and analog parts together, plus all the bench instruments. |
 | **Digital Lab** | A free digital breadboard: 30 real 74xx chips, switches, LEDs, 7-segment display, clock, pulsers and logic probe. 29 common experiments included as ready-made examples. Also holds the **K-Map solver** (K-map, truth table, Boolean expression, minterm and maxterm input). |
 | **Analog Lab** | A free analog breadboard with a DC supply (±12 V, two variable outputs), function generator, multimeter, two ammeters, two-channel oscilloscope, switches, constant-current source and potentiometer. 25 common experiments included as ready-made examples. |
+| **Hardware Lab** | Experiments on real machines that can't go on a breadboard, starting with the single-phase transformer: interactive anatomy, theory and equivalent circuit, wiring diagrams for the open-circuit, short-circuit and polarity tests (full diagram with tap-to-trace, step-by-step build, and a wire-it-yourself check), a results calculator, viva questions and a printable revision sheet. |
 | **Tools** | Resistor and capacitor codes, LED resistor, Ohm's law and dividers, RC/RLC, op-amp gain, 555 timer, number bases and codes. |
 | **Learn** | Breadboard basics with a pinout library (inputs and outputs listed for every chip), a printable revision sheet, and a free-form schematic sandbox. |
 
@@ -40,6 +41,10 @@ Ohm's law · series and parallel resistors · voltage divider · KVL and KCL · 
 
 Basic gates · NAND and NOR universality · half and full adder · half subtractor · 7483 adder · 7485 comparator · 74153 MUX · Boolean function with 74151 · 74138 decoder · 74155 demux · 74148 encoder · 7447 BCD to 7-segment · SR latch · 7474 D flip-flop · 7476 JK flip-flop · 7493 counter · 7490 + 7447 decade counter · 74161 mod-10 counter · 74194 shift register
 
+## Adding a hardware experiment
+
+Write a module like `js/hardware/transformer.js` (id, title, group, aim and a list of sections) and add it to `js/hardware/registry.js`. Wiring diagrams are plain data (parts placed on a canvas, wires between named terminals) drawn by `js/hardware/wiring.js`, so a new experiment needs no new drawing code.
+
 ## Share and offline
 
 - **Share:** the Share button on any breadboard makes a link that carries the whole circuit (packed into the part after `#`). Your friend opens it and gets the same board. Nothing is uploaded.
@@ -60,6 +65,22 @@ python -m http.server 8000
 ```
 
 Open http://localhost:8000.
+
+## Rolling back
+
+The version before the December 2026 refinements is kept as the tag `baseline-pre-refinement` (and the branch `backup/pre-refinement`). To return to it:
+
+```bash
+git checkout main
+git revert --no-edit baseline-pre-refinement..HEAD
+git push
+```
+
+This keeps the history and leaves saved boards in the browser untouched. Single changes can also be undone one at a time:
+
+- **Phone scrolling over the board:** set `ENABLED = false` in `js/shared/touchgate.js`.
+- **Phone layout tweaks** (folded intro line, toolbar fade, slimmer bar in landscape): delete the block marked "refinements, 2026-12" at the end of `css/lab.css`.
+- **Hardware Lab:** remove its entry from `NAV` in `js/shared/site.js` and its card in `index.html`.
 
 ## Credits
 

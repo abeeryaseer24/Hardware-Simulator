@@ -1,6 +1,6 @@
 // Offline support. Every page and script is stored on the first visit, so the app keeps
 // working with no internet. When online, the newest version always loads first.
-const VERSION = 'bn-12';
+const VERSION = 'bn-13';
 const FILES = [
   "./",
   "about.html",
@@ -16,11 +16,13 @@ const FILES = [
   "css/analog.css",
   "css/base.css",
   "css/guide.css",
+  "css/hardware.css",
   "css/home.css",
   "css/kmap.css",
   "css/lab.css",
   "css/trainer.css",
   "digital.html",
+  "hardware.html",
   "index.html",
   "js/analog-lab.js",
   "js/analog/abench.js",
@@ -40,6 +42,11 @@ const FILES = [
   "js/digital/experiments.js",
   "js/digital/model.js",
   "js/digital/pinout.js",
+  "js/hardware.js",
+  "js/hardware/anatomy.js",
+  "js/hardware/registry.js",
+  "js/hardware/transformer.js",
+  "js/hardware/wiring.js",
   "js/home.js",
   "js/kmap.js",
   "js/sandbox.js",
@@ -47,6 +54,7 @@ const FILES = [
   "js/shared/lab-side.js",
   "js/shared/pinch.js",
   "js/shared/share.js",
+  "js/shared/touchgate.js",
   "js/shared/wide.js",
   "js/shared/viewlock.js",
   "js/shared/site.js",
