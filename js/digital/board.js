@@ -1,6 +1,7 @@
 // Breadboard trainer renderer + pointer interaction.
 import { svg } from '../shared/site.js';
 import { addPinch } from '../shared/pinch.js';
+import { addTouchGate } from '../shared/touchgate.js';
 import { addViewControls } from '../shared/viewlock.js';
 import { CHIPS } from './chips.js';
 import {
@@ -311,6 +312,7 @@ export class Board {
     const s = this.svg;
     let down = null;
     this.resetGesture = () => { down = null; this.pending = null; this.renderOverlay(); };
+    addTouchGate(this, { press: (a) => this.control(a, true), release: (a) => this.control(a, false) });
     addPinch(this);
 
     addViewControls(this);

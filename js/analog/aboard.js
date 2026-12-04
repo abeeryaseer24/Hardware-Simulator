@@ -1,6 +1,7 @@
 // Analog trainer renderer and pointer handling.
 import { svg, fmtSI } from '../shared/site.js';
 import { addPinch } from '../shared/pinch.js';
+import { addTouchGate } from '../shared/touchgate.js';
 import { addViewControls } from '../shared/viewlock.js';
 import {
   VIEW, APADS, COLS, ROWS, TOP_ROWS, BOT_ROWS, RAIL_ROWS, colX, holeId, railHasHole,
@@ -301,6 +302,7 @@ export class AnalogBoard {
     const s = this.svg;
     let down = null;
     this.resetGesture = () => { down = null; this.pending = null; this.firstHole = null; this.renderOverlay(); };
+    addTouchGate(this, { press: (a) => this.hooks.control(a) });
     addPinch(this);
     addViewControls(this);
     s.addEventListener('pointerdown', (e) => {
@@ -434,6 +436,7 @@ export class AnalogBoard {
       if (part) this.removePart(part.id);
       this.cancel();
     });
+    s.addEventListener('pointercancel', () => { down = null; });
     s.addEventListener('pointerleave', () => { this.hover = null; this.renderHighlight(); });
     s.addEventListener('keydown', (e) => {
       const act = e.target.closest?.('[data-act]');

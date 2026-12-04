@@ -1,6 +1,8 @@
 /* Digital trainer artwork and pinout drawings */
 
 .trainer { width: 100%; height: 100%; cursor: crosshair; user-select: none; -webkit-user-select: none; touch-action: none; }
+/* locked board on a phone: a quick one-finger swipe scrolls the page natively (js/shared/touchgate.js) */
+.trainer.is-touchscroll { touch-action: pan-y; }
 .trainer.is-placing { cursor: copy; }
 .is-readonly .trainer { cursor: grab; }
 
