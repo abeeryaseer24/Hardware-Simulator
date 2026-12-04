@@ -16,6 +16,7 @@ const KIND = {
   return: { name: 'return path', cls: 'w-return' },
   volt: { name: 'voltage connection', cls: 'w-volt' },
   link: { name: 'link / short', cls: 'w-link' },
+  field: { name: 'field circuit', cls: 'w-field' },
 };
 
 // ------------------------------------------------------------------ part drawings
@@ -38,11 +39,21 @@ const PARTS = {
   supply(p) {
     const { x } = p, g = svg('g');
     g.append(svg('rect', { x, y: Y1 - 40, width: 80, height: Y2 - Y1 + 80, class: 'hw-box' }));
-    g.append(svg('circle', { cx: x + 40, cy: (Y1 + Y2) / 2, r: 22, class: 'hw-sym' }));
-    g.append(svg('path', { d: `M${x + 26},${(Y1 + Y2) / 2} q7,-14 14,0 t14,0`, class: 'hw-sym', fill: 'none' }));
+    const my = (Y1 + Y2) / 2;
+    if (p.dc) {
+      // battery-style DC symbol: long plate positive, short plate negative
+      g.append(line([[x + 40, Y1 + 20], [x + 40, my - 8]], 'hw-lead'), line([[x + 40, my + 8], [x + 40, Y2 - 20]], 'hw-lead'));
+      g.append(line([[x + 22, my - 8], [x + 58, my - 8]], 'hw-sym'), line([[x + 31, my + 8], [x + 49, my + 8]], 'hw-sym hw-sym--thick'));
+      g.append(line([[x + 40, Y1 + 20], [x + 40, Y1], [x + 80, Y1]], 'hw-lead'), line([[x + 40, Y2 - 20], [x + 40, Y2], [x + 80, Y2]], 'hw-lead'));
+    } else {
+      g.append(svg('circle', { cx: x + 40, cy: my, r: 22, class: 'hw-sym' }));
+      g.append(svg('path', { d: `M${x + 26},${my} q7,-14 14,0 t14,0`, class: 'hw-sym', fill: 'none' }));
+    }
     g.append(line([[x + 80, Y1], [x + 92, Y1]], 'hw-lead'), line([[x + 80, Y2], [x + 92, Y2]], 'hw-lead'));
     return { g, name: p.name || 'Supply', title: [p.label || '1-φ AC supply', p.sub || '230 V, 50 Hz'], tx: x + 40, ty: Y1 - 58,
-      terms: { L: T(x + 92, Y1, 'L', -16, -12, 'end'), N: T(x + 92, Y2, 'N', -16, 24, 'end') } };
+      terms: p.dc
+        ? { L: T(x + 92, Y1, '+', -16, -12, 'end', '+'), N: T(x + 92, Y2, '−', -16, 24, 'end', '−') }
+        : { L: T(x + 92, Y1, 'L', -16, -12, 'end'), N: T(x + 92, Y2, 'N', -16, 24, 'end') } };
   },
   dpst(p) {
     const { x } = p, g = svg('g');
@@ -120,6 +131,96 @@ const PARTS = {
         [right.t[0]]: T(x + 200, Y1, right.t[0], -10, -12, 'end'), [right.t[1]]: T(x + 200, Y2, right.t[1], -10, 24, 'end'),
       } };
   },
+  // 3-point starter: L (line), F (field), A (armature) along the bottom edge
+  starter(p) {
+    const { x } = p, y0 = Y1 - 112, g = svg('g');
+    g.append(svg('rect', { x, y: y0, width: 160, height: 104, class: 'hw-box' }));
+    const cx = x + 80, cy = y0 + 88;
+    const studs = [];
+    for (let i = 0; i < 6; i++) { const a = Math.PI * (0.95 - i * 0.14); studs.push([cx + 58 * Math.cos(a), cy - 58 * Math.sin(a)]); }
+    let d = `M${studs[0][0]},${studs[0][1]}`;
+    for (let i = 1; i < studs.length; i++) d += ` L${studs[i][0]},${studs[i][1]}`;
+    g.append(svg('path', { d, class: 'hw-res' }));
+    studs.forEach(([sx, sy]) => g.append(svg('circle', { cx: sx, cy: sy, r: 3, class: 'hw-dot' })));
+    g.append(line([[cx, cy], [studs[0][0] + 4, studs[0][1] + 2]], 'hw-handle'));
+    g.append(svg('circle', { cx, cy, r: 4, class: 'hw-dot' }));
+    g.append(svg('rect', { x: x + 120, y: y0 + 14, width: 26, height: 14, class: 'hw-fuse' }));
+    g.append(txt(x + 133, y0 + 42, 'NVC', 'hw-t hw-t--s'), txt(x + 24, y0 + 24, 'OLR', 'hw-t hw-t--s'));
+    g.append(svg('rect', { x: x + 12, y: y0 + 30, width: 24, height: 12, class: 'hw-fuse' }));
+    g.append(line([[x + 20, Y1], [x + 20, y0 + 42]], 'hw-lead'), line([[x + 24, y0 + 42], [cx, cy]], 'hw-lead hw-lead--int'));
+    g.append(line([[x + 80, Y1], [x + 80, y0 + 104]], 'hw-lead'));
+    g.append(line([[studs[5][0], studs[5][1]], [x + 133, y0 + 28]], 'hw-lead hw-lead--int'));
+    g.append(line([[x + 140, Y1], [x + 140, y0 + 104]], 'hw-lead'), line([[studs[0][0], studs[0][1]], [studs[0][0], y0 + 96], [x + 140, y0 + 96], [x + 140, y0 + 104]], 'hw-lead hw-lead--int'));
+    return { g, name: 'Starter', title: ['3-point starter', ''], tx: x + 80, ty: y0 - 10,
+      terms: { L: T(x + 20, Y1, 'L', -8, 24, 'end'), F: T(x + 80, Y1, 'F', 10, 24), A: T(x + 140, Y1, 'A', 10, 24) } };
+  },
+  // variable resistor (rheostat); slider: true adds a third terminal for a potential divider
+  rheostat(p) {
+    const { x, y, w = 120 } = p, g = svg('g');
+    const x0 = x + 18, x1 = x + w - 18, n = 8, st = (x1 - x0) / n;
+    let d = `M${x},${y} H${x0}`;
+    for (let i = 0; i < n; i++) d += ` l${st / 2},${i % 2 ? 9 : -9} l${st / 2},${i % 2 ? -9 : 9}`;
+    d += ` H${x + w}`;
+    g.append(svg('path', { d, class: 'hw-res' }));
+    const terms = { a: T(x, y, '', -2, -12, 'end', 'end 1'), b: T(x + w, y, '', 2, -12, 'start', 'end 2') };
+    if (p.slider) {
+      const sx = x + w / 2;
+      g.append(line([[sx, y - 40], [sx, y - 14]], 'hw-lead'));
+      g.append(svg('path', { d: `M${sx - 5},${y - 20} l5,9 l5,-9 z`, class: 'hw-arrow' }));
+      terms.s = T(sx, y - 40, 'slider', 10, -6, 'start', 'slider');
+    } else {
+      g.append(line([[x + 22, y + 18], [x + w - 22, y - 18]], 'hw-lead'));
+      g.append(svg('path', { d: `M${x + w - 22},${y - 18} l-11,2 l6,7 z`, class: 'hw-arrow' }));
+    }
+    return { g, name: p.name || 'Rheostat', title: [p.label || 'Rheostat', p.sub || ''], tx: x + w / 2, ty: p.slider ? y + 34 : y - 46, terms };
+  },
+  // shunt (or series) field winding, drawn vertical between E1 (top) and E2 (bottom)
+  field(p) {
+    const { fx, y1, y2 } = p, g = svg('g');
+    g.append(line([[fx, y1], [fx, y1 + 24]], 'hw-lead'), coil(fx, y1 + 24, y2 - 24, p.turns || 9, 1), line([[fx, y2 - 24], [fx, y2]], 'hw-lead'));
+    const mid = (y1 + y2) / 2;
+    g.append(txt(fx - 14, mid, p.label || 'Shunt field', 'hw-t hw-t--name', 'end'));
+    return { g, name: p.name || 'Field', title: false, terms: { E1: T(fx, y1, p.t?.[0] || 'E1', 10, 4, 'start'), E2: T(fx, y2, p.t?.[1] || 'E2', 10, 4, 'start') } };
+  },
+  // armature: circle with two brushes; terminals on one side, shaft on the other
+  armature(p) {
+    const { cx, cy, side = 'left' } = p, g = svg('g'), sgn = side === 'left' ? -1 : 1, tx = cx + sgn * 70;
+    g.append(svg('circle', { cx, cy, r: 34, class: 'hw-meter' }));
+    g.append(txt(cx, cy + 8, p.letter || 'M', 'hw-t hw-t--machine'));
+    g.append(svg('rect', { x: cx - 7, y: cy - 46, width: 14, height: 12, class: 'hw-brush' }), svg('rect', { x: cx - 7, y: cy + 34, width: 14, height: 12, class: 'hw-brush' }));
+    g.append(line([[cx, cy - 46], [cx, cy - 50], [tx, cy - 50]], 'hw-lead'), line([[cx, cy + 46], [cx, cy + 50], [tx, cy + 50]], 'hw-lead'));
+    if (p.shaft) {
+      const x0 = cx - sgn * 34, x1 = p.shaft;
+      g.append(line([[x0, cy - 5], [x1, cy - 5]], 'hw-shaft'), line([[x0, cy + 5], [x1, cy + 5]], 'hw-shaft'));
+    }
+    return { g, name: p.name || 'Armature', title: [p.label || 'Armature', p.sub || ''], tx: cx, ty: cy + 76,
+      terms: { A1: T(tx, cy - 50, 'A1', sgn * 10, -8, sgn < 0 ? 'end' : 'start'), A2: T(tx, cy + 50, 'A2', sgn * 10, 18, sgn < 0 ? 'end' : 'start') } };
+  },
+  // a labelled box with no terminals: prime mover, tachometer
+  box(p) {
+    const { x, y, w, h } = p, g = svg('g');
+    g.append(svg('rect', { x, y, width: w, height: h, class: 'hw-box hw-box--meter' }));
+    g.append(txt(x + w / 2, y + h / 2 - 2, p.label, 'hw-t hw-t--name'));
+    if (p.sub) g.append(txt(x + w / 2, y + h / 2 + 15, p.sub, 'hw-t hw-t--sub'));
+    return { g, name: p.label, title: false, terms: {} };
+  },
+  // lamp load bank between the two rows, each lamp with its own switch
+  load(p) {
+    const { x } = p, g = svg('g');
+    g.append(svg('rect', { x: x - 46, y: Y1 + 40, width: 92, height: Y2 - Y1 - 80, class: 'hw-box hw-box--dash' }));
+    g.append(line([[x, Y1], [x, Y1 + 60]], 'hw-lead'), line([[x, Y2], [x, Y2 - 60]], 'hw-lead'));
+    g.append(line([[x - 30, Y1 + 60], [x + 30, Y1 + 60]], 'hw-lead'), line([[x - 30, Y2 - 60], [x + 30, Y2 - 60]], 'hw-lead'));
+    for (const lx of [x - 30, x, x + 30]) {
+      g.append(line([[lx, Y1 + 60], [lx, Y1 + 100]], 'hw-lead'));
+      g.append(svg('circle', { cx: lx, cy: Y1 + 112, r: 11, class: 'hw-sym' }));
+      g.append(svg('path', { d: `M${lx - 8},${Y1 + 104} l16,16 M${lx + 8},${Y1 + 104} l-16,16`, class: 'hw-sym' }));
+      g.append(line([[lx, Y1 + 123], [lx, Y1 + 160]], 'hw-lead'));
+      g.append(line([[lx, Y1 + 160], [lx + 9, Y1 + 176]], 'hw-lead'), svg('circle', { cx: lx, cy: Y1 + 160, r: 2.4, class: 'hw-dot' }));
+      g.append(line([[lx, Y1 + 182], [lx, Y2 - 60]], 'hw-lead'), svg('circle', { cx: lx, cy: Y1 + 182, r: 2.4, class: 'hw-dot' }));
+    }
+    return { g, name: 'Load', title: [p.label || 'Lamp load', p.sub || 'switch lamps on one by one'], tx: x, ty: Y2 + 34,
+      terms: { t1: T(x, Y1, '+', 10, -10), t2: T(x, Y2, '−', 10, 22) } };
+  },
 };
 
 // ------------------------------------------------------------------ nodes
@@ -161,7 +262,7 @@ export function wiringViewer(d) {
     const r = PARTS[p.type](p);
     parts.set(p.id, r);
     gBody.append(r.g);
-    if (p.title === false) continue;
+    if (p.title === false || r.title === false) continue;
     const [t1, t2] = r.title;
     const anchor = r.tanchor || 'middle';
     gLabel.append(txt(r.tx, r.ty, t1, 'hw-t hw-t--name', anchor));
