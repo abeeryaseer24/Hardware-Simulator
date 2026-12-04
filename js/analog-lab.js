@@ -11,6 +11,8 @@ import { takeSharedCircuit } from './shared/share.js';
 import { analysePanel } from './analog/analyse.js';
 import { scopePanel } from './analog/scope.js';
 import { startTour, tourDone } from './analog/tour.js';
+import { FEATURES } from './shared/features.js';
+if (!FEATURES.analyse) document.querySelectorAll('[data-mt="analyse"]').forEach(b => b.remove());
 import { boardSchematic } from './analog/liveschem.js';
 
 const WORKBENCH = document.body.dataset.workbench === '1';
@@ -762,7 +764,7 @@ function loadPracticeBoard() {
   if (innerWidth < 760) myBench.board.focusBreadboard(); else myBench.board.fit();
   document.querySelector('.coach')?.remove(); tour = null;
   // first visit to an empty free board: offer the 60-second first build
-  if (!exp && mode === 'practice' && !tourDone() && !myBench.t.parts.length && !myBench.t.wires.length && !location.hash.startsWith('#c=')) tour = startTour(myBench, { phone: PHONE.matches });
+  if (FEATURES.tour && !exp && mode === 'practice' && !tourDone() && !myBench.t.parts.length && !myBench.t.wires.length && !location.hash.startsWith('#c=')) tour = startTour(myBench, { phone: PHONE.matches });
   openShared();
 }
 async function openShared() {

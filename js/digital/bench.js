@@ -4,6 +4,7 @@ import { Trainer, pointXY, pinHole, VIEW } from './model.js';
 import { CHIPS } from './chips.js';
 import { projectsButton, thumbSVG } from '../shared/projects.js';
 import { helpButton } from '../shared/help.js';
+import { FEATURES } from '../shared/features.js';
 import { Board, WIRE_COLORS } from './board.js';
 import { shareCircuit, SHARE_ICON } from '../shared/share.js';
 import { wideButton } from '../shared/wide.js';
@@ -126,7 +127,7 @@ export function benchToolbar(bench, { editable }) {
     b('Board', 'Zoom to the breadboard', () => bench.board.focusBreadboard()),
     b('Whole kit', 'Show the whole trainer', () => bench.board.fit()),
     lockButton(),
-    helpButton({ lab: 'digital' }),
+    FEATURES.help ? helpButton({ lab: 'digital' }) : '',
   );
   const lv = b('Logic levels', 'Colour every wire by its logic level', (e) => {
     bench.board.levelView = !bench.board.levelView;
@@ -140,7 +141,7 @@ export function benchToolbar(bench, { editable }) {
     const clear = b('Clear', 'Remove every chip and wire', () => bench.clear());
     groups.push(el('div', { class: 'tool-group' }, undo, redo, clear));
     groups.push(el('div', { class: 'tool-group' },
-      projectsButton({ kind: 'digital', getData: () => bench.trainer.serialize(), loadData: (d) => bench.load(d, { fresh: false }), thumb: digitalThumb, isEmpty: () => !bench.trainer.chips.length && !bench.trainer.wires.length }),
+      !FEATURES.projects ? '' : projectsButton({ kind: 'digital', getData: () => bench.trainer.serialize(), loadData: (d) => bench.load(d, { fresh: false }), thumb: digitalThumb, isEmpty: () => !bench.trainer.chips.length && !bench.trainer.wires.length }),
       b(SHARE_ICON + '<span>Share</span>', 'Send this circuit to a friend as a link', () => shareCircuit(bench.trainer.serialize(), 'My digital circuit'), { class: 'tb-share' })));
     groups.push(el('div', { class: 'tool-group' }, wideButton(bench.board.svg, () => bench.board.focusBreadboard())));
     bench._undoBtns = { undo, redo };

@@ -3,6 +3,7 @@ import { el } from '../shared/site.js';
 import { AnalogTrainer, ACV_RANGES, ACA_RANGES, DMM_MODES, spread, pointXY, partHoles, VIEW } from './atrainer.js';
 import { projectsButton, thumbSVG } from '../shared/projects.js';
 import { helpButton } from '../shared/help.js';
+import { FEATURES } from '../shared/features.js';
 import { trueRms, beep, gauss } from './meters.js';
 import { AnalogBoard, AWIRE_COLORS } from './aboard.js';
 import { shareCircuit, SHARE_ICON } from '../shared/share.js';
@@ -226,12 +227,12 @@ export function aBenchToolbar(bench, { editable }) {
     b('Board', 'Zoom to the breadboard', () => bench.board.focusBreadboard()),
     b('Whole kit', 'Show the whole trainer', () => bench.board.fit()),
     lockButton(),
-    helpButton({ lab: 'analog', onTour: editable ? () => bench.onTour?.() : null }),
+    FEATURES.help ? helpButton({ lab: 'analog', onTour: editable && FEATURES.tour ? () => bench.onTour?.() : null }) : '',
   ), el('div', { class: 'tool-group' }, b('Labels', 'Show part names and values', (e) => {
     bench.board.showLabels = !bench.board.showLabels;
     e.currentTarget.setAttribute('aria-pressed', String(bench.board.showLabels));
     bench.board.render();
-  }, { 'aria-pressed': 'false' }), b('Realistic', 'Realistic mode: resistor and capacitor tolerances, meter accuracy, a little noise, meters that load the circuit, and parts that burn out when overloaded', (e) => {
+  }, { 'aria-pressed': 'false' }), !FEATURES.realistic ? '' : b('Realistic', 'Realistic mode: resistor and capacitor tolerances, meter accuracy, a little noise, meters that load the circuit, and parts that burn out when overloaded', (e) => {
     const s = bench.t.settings;
     s.realistic = !s.realistic;
     e.currentTarget.setAttribute('aria-pressed', String(s.realistic));
@@ -245,7 +246,7 @@ export function aBenchToolbar(bench, { editable }) {
       b('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>', 'Redo (Ctrl+Y)', () => bench.doRedo()),
       b('Clear', 'Remove every part and wire', () => bench.clear())));
     groups.push(el('div', { class: 'tool-group' },
-      projectsButton({ kind: 'analog', getData: () => bench.t.serialize(), loadData: (d) => bench.load(d, { fresh: false }), thumb: analogThumb, isEmpty: () => !bench.t.parts.length && !bench.t.wires.length }),
+      !FEATURES.projects ? '' : projectsButton({ kind: 'analog', getData: () => bench.t.serialize(), loadData: (d) => bench.load(d, { fresh: false }), thumb: analogThumb, isEmpty: () => !bench.t.parts.length && !bench.t.wires.length }),
       b(SHARE_ICON + '<span>Share</span>', 'Send this circuit to a friend as a link', () => shareCircuit(bench.t.serialize(), 'My circuit'), { class: 'tb-share' })));
     groups.push(el('div', { class: 'tool-group' }, wideButton(bench.board.svg, () => bench.board.focusBreadboard())));
   }
