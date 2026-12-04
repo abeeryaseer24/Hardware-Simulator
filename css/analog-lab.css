@@ -150,3 +150,18 @@
 .apad-acv, .apad-aca { fill: #3a3f44; stroke: #111; }
 /* Realistic mode: a burnt part */
 .apart.is-burnt { filter: grayscale(.6) brightness(.55) sepia(.5); }
+
+/* live schematic from the breadboard */
+.ls-svg { width: 100%; height: auto; background: var(--stage); border: 1px solid #000; display: block; }
+.ls-cell { fill: none; stroke: rgba(160, 220, 190, .08); }
+.ls-item[data-part] { cursor: pointer; }
+.ls-item[data-part]:hover .ls-cell { stroke: rgba(160, 220, 190, .35); }
+.ls-item.is-inst .ls-cell { stroke-dasharray: 3 4; }
+.ls-flag { fill: rgba(0, 0, 0, .35); stroke-width: 1.4; }
+.ls-net { font: 600 11px var(--f-mono); text-anchor: middle; }
+.ls-net.small { font-size: 10px; }
+.ls-ref { fill: #e7efe9; font: 600 12px var(--f-body); }
+.ls-pin { fill: #9fc7b4; font: 500 9px var(--f-mono); }
+.ls-nets td { font-size: 12.5px; }
+.ls-nets tr.is-lone td { color: var(--ink-3); }
+.an-seg { margin-bottom: 10px; flex-wrap: wrap; }

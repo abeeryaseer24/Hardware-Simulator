@@ -13,7 +13,7 @@ function valueLabel(e) {
   return e.label ? `${e.label} ${txt}` : txt;
 }
 
-function body(type, L, e) {
+export function body(type, L, e) {
   const g = svg('g');
   const add = (tag, a) => { const n = svg(tag, a); g.append(n); return n; };
   const lead = (x1, x2) => add('line', { x1, y1: 0, x2, y2: 0, class: 'sc-w' });
