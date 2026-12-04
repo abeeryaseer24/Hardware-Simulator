@@ -165,3 +165,9 @@
 .ls-nets td { font-size: 12.5px; }
 .ls-nets tr.is-lone td { color: var(--ink-3); }
 .an-seg { margin-bottom: 10px; flex-wrap: wrap; }
+.an-ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.an-ctl .input { max-width: 100%; }
+.an-cv { width: 100%; height: 200px; display: block; margin-top: 8px; border: 1px solid #000; }
+.an-cv.tall { height: 260px; }
+.an-facts { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.an-facts li.has-dot::marker { color: var(--dot); content: '■  '; }
