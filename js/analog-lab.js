@@ -271,6 +271,9 @@ const RECORD = {
   a1: { label: 'A1', get: (b) => b.readings?.a1, fmt: (v) => (v == null ? '—' : (v * 1000).toFixed(3) + ' mA') },
   a2: { label: 'A2', get: (b) => b.readings?.a2, fmt: (v) => (v == null ? '—' : (v * 1000).toFixed(3) + ' mA') },
   power: { label: 'P = V × I', get: (b) => (b.readings?.dmm ?? 0) * (b.readings?.a1 ?? 0), fmt: (v) => fmtSI(v, 'W') },
+  acv: { label: 'AC voltmeter', get: (b) => b.readings?.acvRms, fmt: (v) => (v == null ? '—' : v.toFixed(3) + ' V rms') },
+  aca: { label: 'AC ammeter', get: (b) => b.readings?.acaRms, fmt: (v) => (v == null ? '—' : (v * 1000).toFixed(3) + ' mA rms') },
+  ohm: { label: 'Resistance', get: (b) => b.readings?.ohm, fmt: (v) => (v == null ? '—' : isFinite(v) ? fmtSI(v, 'Ω') : 'OL') },
 };
 
 function slider(label, value, min, max, step, fmt, onInput, log) {
@@ -294,7 +297,9 @@ function renderInstruments(bench, host, controls, isRef) {
       el('li', { html: '<b>Multimeter (voltage)</b>: goes across a part. Drag a wire from <i style="background:#d62b2b"></i>V to the higher-voltage side and from <i style="background:#23262a"></i>COM to the other side.' }),
       el('li', { html: '<b>Ammeter (current)</b>: goes in series. Break the path, then send the current in at <i style="background:#ec7a1c"></i>A+ and out at A−. Never put an ammeter straight across a supply.' }),
       el('li', { html: '<b>Oscilloscope</b>: clip <i style="background:#f2c40f"></i>CH1 or <i style="background:#23b5c9"></i>CH2 onto any point. Each probe also has a ground clip (CH1 ⏚, CH2 ⏚): clip it to your circuit ground, just like a real probe.' }),
-      el('li', { html: '<b>Supply</b>: VAR 1 / VAR 2 / ±12 V feed the + rail; any GND terminal feeds the − rail. Logic chips want 5 V.' }))));
+      el('li', { html: '<b>Supply</b>: VAR 1 / VAR 2 / ±12 V feed the + rail; any GND terminal feeds the − rail. Logic chips want 5 V.' }),
+      el('li', { html: '<b>Multimeter selector</b>: V⎓ DC volts, V~ AC volts (true RMS of the AC part only, like a bench DMM), Ω resistance and •)) continuity, which beeps below 50 Ω. Measure resistance with the power off.' }),
+      el('li', { html: '<b>AC voltmeter and AC ammeter</b> (bottom row): moving-iron pointer meters. They read the true RMS of the whole signal, AC and DC together, and the needle hits the stop when the range is too small. Tap the range button to change range.' }))));
   const sec = (title, ...kids) => el('div', { class: 'ins-sec' }, el('p', { class: 'panel-label' }, title), ...kids);
   if (show('var1') || show('var2')) items.push(sec('DC power supply',
     show('var1') ? slider('VAR 1', s.var1, 0, 15, 0.05, v => v.toFixed(2) + ' V', v => { s.var1 = v; set(); }) : null,
@@ -339,6 +344,7 @@ const AXIS = {
   var1: { label: 'VAR 1 (V)', k: 1 }, var2: { label: 'VAR 2 (V)', k: 1 }, dmm: { label: 'Multimeter (V)', k: 1 },
   a1: { label: 'A1 (mA)', k: 1000 }, a2: { label: 'A2 (mA)', k: 1000 }, cc: { label: 'I source (mA)', k: 1000 },
   pot: { label: 'Pot 1–W (kΩ)', k: 0.001 }, power: { label: 'Power (mW)', k: 1000 },
+  acv: { label: 'AC voltmeter (V rms)', k: 1 }, aca: { label: 'AC ammeter (mA rms)', k: 1000 }, ohm: { label: 'Resistance (kΩ)', k: 0.001 },
 };
 function niceTicks(lo, hi) {
   if (lo === hi) { lo -= 1; hi += 1; }
@@ -397,12 +403,21 @@ function liveMeters(bench, host) {
   const r = bench.readings || {};
   const cell = (k, v, cls = '') => el('div', { class: 'meter ' + cls }, el('span', {}, k), el('b', {}, v));
   box.replaceChildren(
-    cell('Multimeter', r.dmm == null ? 'not connected' : r.dmm.toFixed(3) + ' V', 'dmm'),
+    cell('Multimeter', dmmText(bench, r), 'dmm'),
+    r.acv != null ? cell('AC voltmeter', r.acvRms == null ? '—' : r.acvRms.toFixed(3) + ' V rms') : '',
+    r.aca != null ? cell('AC ammeter', r.acaRms == null ? '—' : (r.acaRms * 1000).toFixed(3) + ' mA rms') : '',
     cell('A1', r.a1 == null ? '—' : (r.a1 * 1000).toFixed(3) + ' mA'),
     cell('A2', r.a2 == null ? '—' : (r.a2 * 1000).toFixed(3) + ' mA'),
     cell('CH1', r.ch1 == null ? '—' : fmtSI(r.ch1, 'V'), 'c1'),
     cell('CH2', r.ch2 == null ? '—' : fmtSI(r.ch2, 'V'), 'c2'),
   );
+}
+
+function dmmText(bench, r) {
+  const m = bench.t.settings.dmm || 'dcv';
+  if (m === 'ohm' || m === 'cont') return r.ohm == null ? 'not connected' : isFinite(r.ohm) ? fmtSI(r.ohm, 'Ω') + (m === 'cont' && r.ohm < 50 ? ' (beep)' : '') : 'OL (open)';
+  if (r.dmm == null) return 'not connected';
+  return r.dmm.toFixed(3) + (m === 'acv' ? ' V rms' : ' V');
 }
 
 // ------------------------------------------------------------------ scope panel
@@ -816,6 +831,7 @@ function makeFault(e) {
   });
   base.parts.forEach((q, i) => {
     if (q.type === 'R') kinds.push(() => { const d = structuredClone(base); const wrong = q.value >= 100000 ? q.value / 10 : q.value * 10; d.parts[i].value = wrong; return { data: d, partIndex: i, text: `A resistor has the wrong value: it is ${partLabel({ ...q, value: wrong })} but should be ${partLabel(q)}. Check the colour bands.` }; });
+    if (q.type === 'R' || q.type === 'LED') kinds.push(() => { const d = structuredClone(base); d.parts[i].open = true; return { data: d, partIndex: i, text: `${q.ref} (${partLabel(q)}) is open inside. It looks fine, but no current flows through it. With the power off, the multimeter on Ω reads OL across it. Replace it with a new one.` }; });
     if (POLAR[q.type]) kinds.push(() => { const d = structuredClone(base); d.parts[i].holes = [...q.holes].reverse(); return { data: d, partIndex: i, text: `The ${POLAR[q.type]} is in backwards. Swap its two leads.` }; });
   });
   for (const k of shuffle(kinds)) {
@@ -850,7 +866,7 @@ function renderFaultPanel() {
   const out = el('div'), reveal = el('div');
   host.replaceChildren(
     el('h3', {}, 'Something on this board is wrong'),
-    el('p', { class: 'hint' }, 'The circuit was built correctly and then one thing was broken: a missing wire, a wire one hole off, a wrong resistor or a part in backwards. Use the meters and scope to find it, fix it, then press Check.'),
+    el('p', { class: 'hint' }, 'The circuit was built correctly and then one thing was broken: a missing wire, a wire one hole off, a wrong resistor, a part in backwards or a part that is open inside. Use the meters (the Ω range too, with the power off) and the scope to find it, fix it, then press Check.'),
     el('div', { class: 'mode-actions' },
       el('button', { class: 'btn btn--primary', onclick: () => { if (runCheck(out, { mark: false })) out.prepend(el('p', { class: 'mode-win' }, 'Fault found and fixed.')); } }, 'Check'),
       el('button', { class: 'btn', onclick: () => {
