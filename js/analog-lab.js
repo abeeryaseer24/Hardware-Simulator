@@ -8,6 +8,8 @@ import { renderSchematic } from './analog/schematic.js';
 import { pinoutSVG, pinRoles } from './digital/pinout.js';
 import { FAMILIES } from './digital/chips.js';
 import { takeSharedCircuit } from './shared/share.js';
+import { analysePanel } from './analog/analyse.js';
+import { boardSchematic } from './analog/liveschem.js';
 
 const WORKBENCH = document.body.dataset.workbench === '1';
 mountChrome(WORKBENCH ? 'practice' : 'analog');
@@ -41,8 +43,12 @@ const myBench = new AnalogBench($('#myHost'), {
   onChange: (b, why) => {
     if (why === 'tick') { liveMeters(b, $('#myMeters')); drawScope(b, $('#myScope canvas')); renderIssues(); return; }
     if (why !== 'settings') { renderPracticeSteps(); renderIssues(); $('#saveState').textContent = myBench.storeKey ? 'saved on this device' : ''; }
+    analyse?.refresh();
   },
 });
+const pickOnBoard = (bench) => (id) => { const p = bench.t.parts.find(x => x.id === id); if (p) bench.board.select({ kind: 'part', id: p.id, part: p }); };
+const analyse = analysePanel(myBench, $('#myAnalyse'), { onPick: pickOnBoard(myBench) });
+const refSchem = () => { if (!$('#refSchem').hidden) $('#refSchem').replaceChildren(el('p', { class: 'hint' }, 'Drawn from the reference breadboard. Leads with the same net name are connected.'), boardSchematic(refBench.t, { onPick: pickOnBoard(refBench), cols: Math.max(2, Math.min(4, Math.floor(($('#refSchem').clientWidth || 300) / 150))) })); };
 $('#refTools').append(aBenchToolbar(refBench, { editable: false }));
 $('#myTools').append(aBenchToolbar(myBench, { editable: true }));
 // phone: the Edit button in the board's action bar opens the inspector below the board
@@ -94,8 +100,8 @@ function panelTabs(group, attr, paneAttr, name) {
   $$(`[data-group="${group}"] [${attr}]`).forEach(b => b.setAttribute('aria-selected', String(b.getAttribute(attr) === name)));
   $$(`[${paneAttr}]`).forEach(p => { p.hidden = p.getAttribute(paneAttr) !== name; });
 }
-const refTab = (n) => panelTabs('ref', 'data-rt', 'data-rp', n);
-const myTab = (n) => panelTabs('my', 'data-mt', 'data-mp', n);
+const refTab = (n) => { panelTabs('ref', 'data-rt', 'data-rp', n); if (n === 'schem') refSchem(); };
+const myTab = (n) => { panelTabs('my', 'data-mt', 'data-mp', n); if (n === 'analyse') analyse.refresh(true); };
 $$('[data-rt]').forEach(b => b.addEventListener('click', () => refTab(b.dataset.rt)));
 $$('[data-mt]').forEach(b => b.addEventListener('click', () => myTab(b.dataset.mt)));
 $('#hideRef').addEventListener('click', () => { $('#split').classList.add('ref-hidden'); $('#showRef').hidden = false; });
