@@ -1,6 +1,6 @@
 // Offline support. Every page and script is stored on the first visit, so the app keeps
 // working with no internet. When online, the newest version always loads first.
-const VERSION = 'bn-13';
+const VERSION = 'bn-14';
 const FILES = [
   "./",
   "about.html",
@@ -44,6 +44,8 @@ const FILES = [
   "js/digital/pinout.js",
   "js/hardware.js",
   "js/hardware/anatomy.js",
+  "js/hardware/common.js",
+  "js/hardware/dc.js",
   "js/hardware/registry.js",
   "js/hardware/transformer.js",
   "js/hardware/wiring.js",
