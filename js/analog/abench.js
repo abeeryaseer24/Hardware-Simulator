@@ -1,8 +1,10 @@
 // Analog bench: trainer model + board + real-time loop + scope buffer + undo.
 import { el } from '../shared/site.js';
-import { AnalogTrainer, ACV_RANGES, ACA_RANGES, DMM_MODES, spread } from './atrainer.js';
+import { AnalogTrainer, ACV_RANGES, ACA_RANGES, DMM_MODES, spread, pointXY, partHoles, VIEW } from './atrainer.js';
+import { projectsButton, thumbSVG } from '../shared/projects.js';
+import { helpButton } from '../shared/help.js';
 import { trueRms, beep, gauss } from './meters.js';
-import { AnalogBoard } from './aboard.js';
+import { AnalogBoard, AWIRE_COLORS } from './aboard.js';
 import { shareCircuit, SHARE_ICON } from '../shared/share.js';
 import { wideButton } from '../shared/wide.js';
 import { lockButton } from '../shared/viewlock.js';
@@ -184,6 +186,19 @@ export class AnalogBench {
   }
 }
 
+const PART_COL = { R: '#c9a46a', C: '#c9772f', CE: '#2f4f7a', L: '#2e7d4f', D: '#222', LED: '#e0463a', Z: '#d98a3a' };
+export function analogThumb(d) {
+  const wires = (d.wires || []).map(w => [pointXY(w.a), pointXY(w.b), AWIRE_COLORS[w.color] || '#2b8a6e']).filter(x => x[0] && x[1]);
+  const parts = (d.parts || []).map(p => {
+    let pts = [];
+    try { pts = partHoles(p).map(pointXY).filter(Boolean); } catch { /* unknown part */ }
+    if (!pts.length) return null;
+    const xs = pts.map(q => q.x), ys = pts.map(q => q.y);
+    return { x: Math.min(...xs) - 6, y: Math.min(...ys) - 6, w: Math.max(...xs) - Math.min(...xs) + 12, h: Math.max(...ys) - Math.min(...ys) + 12, c: PART_COL[p.type] || '#1d2124' };
+  }).filter(Boolean);
+  return thumbSVG({ w: VIEW.w, h: VIEW.h, board: { x: 36, y: 204, w: 940, h: 284 }, wires, parts });
+}
+
 // Realistic mode: parts pushed well past their ratings for a while burn out, visibly
 AnalogBench.prototype.checkDamage = function (dtReal) {
   const t = this.t;
@@ -211,6 +226,7 @@ export function aBenchToolbar(bench, { editable }) {
     b('Board', 'Zoom to the breadboard', () => bench.board.focusBreadboard()),
     b('Whole kit', 'Show the whole trainer', () => bench.board.fit()),
     lockButton(),
+    helpButton({ lab: 'analog', onTour: editable ? () => bench.onTour?.() : null }),
   ), el('div', { class: 'tool-group' }, b('Labels', 'Show part names and values', (e) => {
     bench.board.showLabels = !bench.board.showLabels;
     e.currentTarget.setAttribute('aria-pressed', String(bench.board.showLabels));
@@ -228,7 +244,9 @@ export function aBenchToolbar(bench, { editable }) {
       b('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>', 'Undo (Ctrl+Z)', () => bench.doUndo()),
       b('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>', 'Redo (Ctrl+Y)', () => bench.doRedo()),
       b('Clear', 'Remove every part and wire', () => bench.clear())));
-    groups.push(el('div', { class: 'tool-group' }, b(SHARE_ICON + '<span>Share</span>', 'Send this circuit to a friend as a link', () => shareCircuit(bench.t.serialize(), 'My circuit'), { class: 'tb-share' })));
+    groups.push(el('div', { class: 'tool-group' },
+      projectsButton({ kind: 'analog', getData: () => bench.t.serialize(), loadData: (d) => bench.load(d, { fresh: false }), thumb: analogThumb, isEmpty: () => !bench.t.parts.length && !bench.t.wires.length }),
+      b(SHARE_ICON + '<span>Share</span>', 'Send this circuit to a friend as a link', () => shareCircuit(bench.t.serialize(), 'My circuit'), { class: 'tb-share' })));
     groups.push(el('div', { class: 'tool-group' }, wideButton(bench.board.svg, () => bench.board.focusBreadboard())));
   }
   return el('div', { class: 'stage-toolbar' }, ...groups);

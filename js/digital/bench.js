@@ -1,7 +1,10 @@
 // A self-contained digital trainer: model + board + clock + undo history.
 import { el } from '../shared/site.js';
-import { Trainer } from './model.js';
-import { Board } from './board.js';
+import { Trainer, pointXY, pinHole, VIEW } from './model.js';
+import { CHIPS } from './chips.js';
+import { projectsButton, thumbSVG } from '../shared/projects.js';
+import { helpButton } from '../shared/help.js';
+import { Board, WIRE_COLORS } from './board.js';
 import { shareCircuit, SHARE_ICON } from '../shared/share.js';
 import { wideButton } from '../shared/wide.js';
 import { lockButton } from '../shared/viewlock.js';
@@ -106,6 +109,14 @@ export class DigitalBench {
   setSwitches(vals) { vals.forEach((v, i) => { if (v != null) this.trainer.switches[i] = v; }); this.refresh(); }
 }
 
+export function digitalThumb(d) {
+  const wires = (d.wires || []).map(w => [pointXY(w.a), pointXY(w.b), WIRE_COLORS[w.color] || w.color || '#2b8a6e']).filter(x => x[0] && x[1]);
+  const chips = (d.chips || []).map(c => {
+    try { const a = pointXY(pinHole(c, 1)), b = pointXY(pinHole(c, CHIPS[c.type].pins / 2 + 1)); return { x: Math.min(a.x, b.x) - 5, y: Math.min(a.y, b.y) - 5, w: Math.abs(b.x - a.x) + 10, h: Math.abs(b.y - a.y) + 10, c: '#1d2124' }; } catch { return null; }
+  }).filter(Boolean);
+  return thumbSVG({ w: VIEW.w, h: VIEW.h, board: { x: 36, y: 204, w: 940, h: 284 }, wires, parts: chips });
+}
+
 // Small dark toolbar for a bench stage
 export function benchToolbar(bench, { editable }) {
   const b = (label, title, fn, attrs = {}) => el('button', { title, onclick: fn, ...attrs, html: label });
@@ -115,6 +126,7 @@ export function benchToolbar(bench, { editable }) {
     b('Board', 'Zoom to the breadboard', () => bench.board.focusBreadboard()),
     b('Whole kit', 'Show the whole trainer', () => bench.board.fit()),
     lockButton(),
+    helpButton({ lab: 'digital' }),
   );
   const lv = b('Logic levels', 'Colour every wire by its logic level', (e) => {
     bench.board.levelView = !bench.board.levelView;
@@ -127,7 +139,9 @@ export function benchToolbar(bench, { editable }) {
     const redo = b('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>', 'Redo (Ctrl+Y)', () => bench.doRedo());
     const clear = b('Clear', 'Remove every chip and wire', () => bench.clear());
     groups.push(el('div', { class: 'tool-group' }, undo, redo, clear));
-    groups.push(el('div', { class: 'tool-group' }, b(SHARE_ICON + '<span>Share</span>', 'Send this circuit to a friend as a link', () => shareCircuit(bench.trainer.serialize(), 'My digital circuit'), { class: 'tb-share' })));
+    groups.push(el('div', { class: 'tool-group' },
+      projectsButton({ kind: 'digital', getData: () => bench.trainer.serialize(), loadData: (d) => bench.load(d, { fresh: false }), thumb: digitalThumb, isEmpty: () => !bench.trainer.chips.length && !bench.trainer.wires.length }),
+      b(SHARE_ICON + '<span>Share</span>', 'Send this circuit to a friend as a link', () => shareCircuit(bench.trainer.serialize(), 'My digital circuit'), { class: 'tb-share' })));
     groups.push(el('div', { class: 'tool-group' }, wideButton(bench.board.svg, () => bench.board.focusBreadboard())));
     bench._undoBtns = { undo, redo };
   }
