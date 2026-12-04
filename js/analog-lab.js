@@ -9,6 +9,7 @@ import { pinoutSVG, pinRoles } from './digital/pinout.js';
 import { FAMILIES } from './digital/chips.js';
 import { takeSharedCircuit } from './shared/share.js';
 import { analysePanel } from './analog/analyse.js';
+import { scopePanel } from './analog/scope.js';
 import { boardSchematic } from './analog/liveschem.js';
 
 const WORKBENCH = document.body.dataset.workbench === '1';
@@ -28,7 +29,7 @@ const refBench = new AnalogBench($('#refHost'), {
   readonly: true, notify,
   onSelect: (sel, b) => { if (sel?.kind === 'part') { inspect(sel, b, $('#refInspect')); refTab('inspect'); } },
   onHover: (h, b) => hoverStatus(h, b, $('#refStatus')),
-  onChange: (b, why) => { if (why === 'tick') { liveMeters(b, $('#refTry')); drawScope(b, $('#refScope canvas')); } },
+  onChange: (b, why) => { if (why === 'tick') { liveMeters(b, $('#refTry')); drawScope(b, $('#refScope')); } },
 });
 const miniBench = new AnalogBench($('#miniHost'), { readonly: true, notify });
 const PHONE = matchMedia('(max-width: 760px)');
@@ -41,7 +42,7 @@ const myBench = new AnalogBench($('#myHost'), {
   },
   onHover: (h, b) => hoverStatus(h, b, $('#myStatus')),
   onChange: (b, why) => {
-    if (why === 'tick') { liveMeters(b, $('#myMeters')); drawScope(b, $('#myScope canvas')); renderIssues(); return; }
+    if (why === 'tick') { liveMeters(b, $('#myMeters')); drawScope(b, $('#myScope')); renderIssues(); return; }
     if (why !== 'settings') { renderPracticeSteps(); renderIssues(); $('#saveState').textContent = myBench.storeKey ? 'saved on this device' : ''; }
     analyse?.refresh();
   },
@@ -427,43 +428,8 @@ function dmmText(bench, r) {
 }
 
 // ------------------------------------------------------------------ scope panel
-function renderScopePanel(host) {
-  host.replaceChildren(
-    el('h3', {}, 'Oscilloscope'),
-    el('p', { class: 'hint' }, 'CH1 is yellow, CH2 cyan. Both are measured against ground. Connect a wire from the CH1 or CH2 terminal to the point you want to see.'),
-    el('canvas', { class: 'scope-cv', height: 220 }),
-    el('div', { class: 'scope-info' }),
-  );
-}
-function drawScope(bench, cv) {
-  if (!cv || cv.offsetParent === null) return;
-  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const g = cv.getContext('2d');
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = '#06110d'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = 'rgba(160,220,190,.12)'; g.lineWidth = 1;
-  for (let i = 0; i <= 10; i++) { const x = Math.round(w / 10 * i) + .5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
-  for (let j = 0; j <= 8; j++) { const y = Math.round(h / 8 * j) + .5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-  const buf = bench.buf, win = bench.t.window, vdiv = bench.vdiv || 1;
-  if (!buf.length) return;
-  const t0 = buf[buf.length - 1][0] - win;
-  const info = [];
-  [[1, '#f2c40f'], [2, '#23b5c9']].forEach(([k, col]) => {
-    const pts = buf.filter(b => b[k] != null);
-    if (!pts.length) return;
-    g.strokeStyle = col; g.lineWidth = 1.8; g.beginPath();
-    pts.forEach((b, i) => { const x = (b[0] - t0) / win * w, y = h / 2 - b[k] / vdiv * (h / 8); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-    g.stroke();
-    const vs = pts.map(b => b[k]);
-    const mx = Math.max(...vs), mn = Math.min(...vs);
-    info.push(`CH${k}: ${fmtSI(mx - mn, 'V')} p-p, max ${fmtSI(mx, 'V')}, min ${fmtSI(mn, 'V')}`);
-  });
-  g.fillStyle = 'rgba(200,230,215,.75)'; g.font = '11px "IBM Plex Mono", monospace';
-  g.fillText(`${fmtSI(win / 10, 's')}/div   ${fmtSI(vdiv, 'V')}/div`, 8, 14);
-  const inf = cv.parentNode.querySelector('.scope-info');
-  if (inf) inf.textContent = info.join('  ·  ') || 'Nothing connected to CH1 or CH2.';
-}
+function renderScopePanel(host) { host._scope = scopePanel(host.id === 'refScope' ? refBench : myBench, host); }
+function drawScope(bench, host) { host?._scope?.draw(); }
 
 // ------------------------------------------------------------------ parts
 const VALUE_PRESETS = {
