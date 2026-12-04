@@ -10,6 +10,7 @@ import { FAMILIES } from './digital/chips.js';
 import { takeSharedCircuit } from './shared/share.js';
 import { analysePanel } from './analog/analyse.js';
 import { scopePanel } from './analog/scope.js';
+import { startTour, tourDone } from './analog/tour.js';
 import { boardSchematic } from './analog/liveschem.js';
 
 const WORKBENCH = document.body.dataset.workbench === '1';
@@ -42,11 +43,19 @@ const myBench = new AnalogBench($('#myHost'), {
   },
   onHover: (h, b) => hoverStatus(h, b, $('#myStatus')),
   onChange: (b, why) => {
-    if (why === 'tick') { liveMeters(b, $('#myMeters')); drawScope(b, $('#myScope')); renderIssues(); return; }
+    if (why === 'tick') { liveMeters(b, $('#myMeters')); drawScope(b, $('#myScope')); renderIssues(); if (tour?.active) tour.update(); return; }
     if (why !== 'settings') { renderPracticeSteps(); renderIssues(); $('#saveState').textContent = myBench.storeKey ? 'saved on this device' : ''; }
     analyse?.refresh();
+    tour?.update();
   },
 });
+let tour = null;
+myBench.onTour = () => {
+  if ((myBench.t.parts.length || myBench.t.wires.length) && !confirm('The tutorial starts on an empty board. Clear the board now? (Undo brings it back.)')) return;
+  if (myBench.t.parts.length || myBench.t.wires.length) myBench.clear();
+  myBench.t.settings.power = true; myBench.settingsChanged();
+  tour = startTour(myBench, { phone: PHONE.matches });
+};
 const pickOnBoard = (bench) => (id) => { const p = bench.t.parts.find(x => x.id === id); if (p) bench.board.select({ kind: 'part', id: p.id, part: p }); };
 const analyse = analysePanel(myBench, $('#myAnalyse'), { onPick: pickOnBoard(myBench) });
 const refSchem = () => { if (!$('#refSchem').hidden) $('#refSchem').replaceChildren(el('p', { class: 'hint' }, 'Drawn from the reference breadboard. Leads with the same net name are connected.'), boardSchematic(refBench.t, { onPick: pickOnBoard(refBench), cols: Math.max(2, Math.min(4, Math.floor(($('#refSchem').clientWidth || 300) / 150))) })); };
@@ -751,6 +760,9 @@ function loadPracticeBoard() {
   myBench.board.focusIds = new Set();
   if (!myBench.restoreStored()) myBench.load({ parts: [], wires: [], settings: exp ? { ...DEFAULT_SETTINGS(), ...structuredClone(exp.settings) } : DEFAULT_SETTINGS() });
   if (innerWidth < 760) myBench.board.focusBreadboard(); else myBench.board.fit();
+  document.querySelector('.coach')?.remove(); tour = null;
+  // first visit to an empty free board: offer the 60-second first build
+  if (!exp && mode === 'practice' && !tourDone() && !myBench.t.parts.length && !myBench.t.wires.length && !location.hash.startsWith('#c=')) tour = startTour(myBench, { phone: PHONE.matches });
   openShared();
 }
 async function openShared() {
