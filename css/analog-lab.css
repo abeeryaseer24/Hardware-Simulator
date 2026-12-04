@@ -131,3 +131,22 @@
 .lead-handle.is-preview { fill: rgba(255, 255, 255, .16); stroke: #fff; stroke-dasharray: 3 2; animation: handle-pulse 1.4s ease-in-out infinite; }
 @keyframes handle-pulse { 50% { stroke-opacity: .45; } }
 .apart.is-preview { opacity: .9; filter: drop-shadow(0 0 4px rgba(227, 154, 38, .9)); }
+
+/* multimeter selector and moving-iron meters */
+.a-knob circle { fill: #1d2226; stroke: #4c5a62; stroke-width: 1.5; }
+.a-knob-mark { stroke: #e8f0f4; stroke-width: 2.5; stroke-linecap: round; }
+.a-knob { transition: transform .2s; }
+.a-sel text { font-size: 10px; }
+.a-dial-face { fill: #efe9d8; stroke: #1b1e20; stroke-width: 2; }
+.a-dial-arc { fill: none; stroke: #1b1e20; stroke-width: 1.4; }
+.a-dial-tick { stroke: #1b1e20; stroke-width: 1.1; }
+.a-dial-num { fill: #1b1e20; font: 500 10px var(--f-mono); text-anchor: middle; }
+.a-dial-unit { fill: #1b1e20; font: 600 13px var(--f-body); text-anchor: middle; }
+.a-needle { stroke: #c4241c; stroke-width: 2; stroke-linecap: round; }
+.a-pivot { fill: #1b1e20; }
+.a-dial-over { fill: #c4241c; font: 700 11px var(--f-body); text-anchor: middle; opacity: 0; }
+.a-dial-over.on { opacity: 1; animation: over-blink .6s steps(2) infinite; }
+@keyframes over-blink { 50% { opacity: .15; } }
+.apad-acv, .apad-aca { fill: #3a3f44; stroke: #111; }
+/* Realistic mode: a burnt part */
+.apart.is-burnt { filter: grayscale(.6) brightness(.55) sepia(.5); }

@@ -6,7 +6,9 @@ import { addViewControls } from '../shared/viewlock.js';
 import {
   VIEW, APADS, COLS, ROWS, TOP_ROWS, BOT_ROWS, RAIL_ROWS, colX, holeId, railHasHole,
   parsePoint, pointXY, baseNode, partHoles, opampPin, PARTS, LED_RGB, partLabel, describePoint, DIP8, THREE, LEG_NAMES, isDip, dipCount,
+  DMM_MODES, ACV_RANGES, ACA_RANGES,
 } from './atrainer.js';
+import { miScale } from './meters.js';
 
 const P = 15;
 const ROW_ORDER = ['tp', 'tn', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'bp', 'bn'];
@@ -100,12 +102,14 @@ export class AnalogBoard {
     };
     panel(30, 26, 290, 150, 'DC power supply');
     panel(330, 26, 200, 150, 'Function generator');
-    panel(540, 26, 220, 150, 'Digital multimeter (DC volts)');
+    panel(540, 26, 220, 150, 'Digital multimeter');
     panel(770, 26, 210, 150, 'DC ammeters');
     panel(30, 500, 420, 176, 'Oscilloscope inputs (ground is common)');
     panel(460, 500, 130, 176, 'Switches');
     panel(600, 500, 130, 176, 'Current source');
     panel(740, 500, 240, 176, 'Potentiometer 10 kΩ');
+    panel(30, 690, 470, 172, 'AC voltmeter · moving iron, reads true RMS');
+    panel(510, 690, 470, 172, 'AC ammeter · moving iron, reads true RMS');
 
     // displays
     const disp = (x, y, w, h, cls = '') => {
@@ -121,7 +125,6 @@ export class AnalogBoard {
     this.dA1 = disp(784, 52, 84, 30); this.dA2 = disp(884, 52, 84, 30);
     const lab = (x, y, t, cls = 'a-small mid') => { const n = svg('text', { x, y, class: cls }); n.textContent = t; s.append(n); return n; };
     lab(189, 100, 'VAR 1'); lab(271, 100, 'VAR 2'); lab(826, 100, 'A1'); lab(926, 100, 'A2');
-    lab(650, 122, 'Connect V and COM across the part');
     this.dCc = disp(612, 586, 106, 28);
     this.dPot = disp(752, 586, 216, 28);
 
@@ -161,6 +164,55 @@ export class AnalogBoard {
     btn(752, 624, 50, '◀', 'pot-dn'); btn(918, 624, 50, '▶', 'pot-up');
     lab(860, 640, 'turn', 'a-tiny mid');
     btn(612, 624, 50, '−', 'cc-dn'); btn(668, 624, 50, '+', 'cc-up');
+
+    // multimeter selector: a rotary knob and its four positions
+    this.dmmKnob = svg('g', { class: 'a-knob' });
+    this.dmmKnob.append(svg('circle', { cx: 572, cy: 132, r: 13 }), svg('line', { x1: 572, y1: 132, x2: 572, y2: 121, class: 'a-knob-mark' }));
+    s.append(this.dmmKnob);
+    this.dmmBtns = {};
+    Object.entries(DMM_MODES).forEach(([k, t], i) => {
+      const g = svg('g', { class: 't-btn a-sel', role: 'button', tabindex: 0, 'data-act': 'dmm-' + k, 'aria-label': 'Multimeter ' + { dcv: 'DC volts', acv: 'AC volts', ohm: 'resistance', cont: 'continuity' }[k] });
+      g.append(svg('rect', { x: 592 + i * 26, y: 109, width: 24, height: 18, rx: 2 }));
+      const tx = svg('text', { x: 604 + i * 26, y: 122 }); tx.textContent = t; g.append(tx);
+      s.append(g);
+      this.dmmBtns[k] = g;
+    });
+
+    // moving-iron dials
+    const dial = (cx, cy, ticks, unitTxt) => {
+      const R = 112, g = svg('g', { class: 'a-dial' });
+      const ang = (f) => (-50 + 100 * miScale(f)) * Math.PI / 180;
+      const at = (f, r) => [cx + r * Math.sin(ang(f)), cy - r * Math.cos(ang(f))];
+      g.append(svg('rect', { x: cx - 128, y: cy - 132, width: 256, height: 142, rx: 4, class: 'a-dial-face' }));
+      const [x0, y0] = at(0, R), [x1, y1] = at(1, R);
+      g.append(svg('path', { d: `M${x0},${y0} A${R},${R} 0 0 1 ${x1},${y1}`, class: 'a-dial-arc' }));
+      const labels = [];
+      for (let i = 0; i <= 50; i++) {
+        const f = i / 50, major = i % 10 === 0, mid = i % 5 === 0;
+        const [a1, b1] = at(f, R), [a2, b2] = at(f, R - (major ? 12 : mid ? 8 : 4));
+        g.append(svg('line', { x1: a1, y1: b1, x2: a2, y2: b2, class: 'a-dial-tick' }));
+        if (major) { const [lx, ly] = at(f, R - 22); const t = svg('text', { x: lx, y: ly + 3, class: 'a-dial-num' }); g.append(t); labels.push(t); }
+      }
+      const u = svg('text', { x: cx, y: cy - 36, class: 'a-dial-unit' }); u.textContent = unitTxt; g.append(u);
+      const needle = svg('line', { x1: cx, y1: cy, x2: cx, y2: cy - R + 6, class: 'a-needle' });
+      g.append(needle, svg('circle', { cx, cy, r: 6, class: 'a-pivot' }));
+      const over = svg('text', { x: cx, y: cy - 56, class: 'a-dial-over' }); over.textContent = 'OVER'; g.append(over);
+      s.append(g);
+      return { needle, labels, over, cx, cy, ticks };
+    };
+    this.acvDial = dial(170, 846, null, 'V~');
+    this.acaDial = dial(650, 846, null, 'A~');
+    const rangeBtn = (x, act) => {
+      const g = svg('g', { class: 't-btn', role: 'button', tabindex: 0, 'data-act': act });
+      g.append(svg('rect', { x, y: 730, width: 150, height: 26, rx: 3 }));
+      const tx = svg('text', { x: x + 75, y: 747 }); g.append(tx);
+      s.append(g);
+      return tx;
+    };
+    this.acvRangeTxt = rangeBtn(320, 'acv-range');
+    this.acaRangeTxt = rangeBtn(800, 'aca-range');
+    lab(395, 776, 'tap to change range', 'a-tiny mid'); lab(875, 776, 'tap to change range', 'a-tiny mid');
+    lab(395, 800, 'connect across the part, either way round', 'a-tiny mid'); lab(875, 800, 'break the path and connect in series', 'a-tiny mid');
 
     // breadboard (same geometry as the digital trainer)
     const bb = svg('g', { class: 'bb' });
@@ -695,7 +747,7 @@ export class AnalogBoard {
 
   drawPart(p, ghost) {
     const sel = this.selected?.id === p.id;
-    const g = svg('g', { class: 'apart' + (sel ? ' is-selected' : '') + (this.focusIds.has(p.id) ? ' is-focus' : '') + (ghost ? ' is-ghost' : ''), 'data-part': p.id });
+    const g = svg('g', { class: 'apart' + (sel ? ' is-selected' : '') + (this.focusIds.has(p.id) ? ' is-focus' : '') + (ghost ? ' is-ghost' : '') + (p.damaged ? ' is-burnt' : ''), 'data-part': p.id });
     if (isDip(p.type)) {
       const n = dipCount(p);
       const x0 = colX(p.col) - 6.5, x1 = colX(p.col + n / 2 - 1) + 6.5;
@@ -926,9 +978,25 @@ export class AnalogBoard {
     this.pwrKnob.setAttribute('cx', on ? 69 : 51);
     this.pwr.classList.toggle('on', on);
     for (const k of ['s1', 's2']) { this.swEls[k].knob.setAttribute('cx', s[k] ? 533 : 519); this.swEls[k].g.classList.toggle('on', !!s[k]); this.swEls[k].g.setAttribute('aria-checked', String(!!s[k])); }
+    const mode = s.dmm || 'dcv';
+    for (const [k, g] of Object.entries(this.dmmBtns)) g.classList.toggle('active', k === mode);
+    this.dmmKnob.setAttribute('transform', `rotate(${({ dcv: -60, acv: -20, ohm: 20, cont: 60 })[mode]} 572 132)`);
+    this.acvRangeTxt.textContent = `Range ${s.acv} V`;
+    this.acaRangeTxt.textContent = `Range ${s.aca >= 1 ? s.aca + ' A' : s.aca * 1000 + ' mA'}`;
+    const scaleNums = (d, range) => d.labels.forEach((t, i) => { const v = range * i / 5; t.textContent = range < 1 ? +(v * 1000).toPrecision(3) : +v.toPrecision(3); });
+    if (this._acvR !== s.acv) { scaleNums(this.acvDial, s.acv); this._acvR = s.acv; }
+    if (this._acaR !== s.aca) { scaleNums(this.acaDial, s.aca); this._acaR = s.aca; this.acaDial.labels[0].parentNode.querySelector('.a-dial-unit').textContent = s.aca < 1 ? 'mA~' : 'A~'; }
     if (readings) {
       const r = readings;
-      this.dDmm.textContent = r.dmm == null ? (on ? '— — —' : '') : (r.dmm >= 0 ? ' ' : '') + r.dmm.toFixed(Math.abs(r.dmm) < 10 ? 3 : 2) + ' V';
+      if (mode === 'ohm' || mode === 'cont') this.dDmm.textContent = r.ohm == null ? (on ? '— — —' : '') : !isFinite(r.ohm) ? 'OL   Ω' : fmtSI(r.ohm, 'Ω').replace(/(\d)(?=\s)/, '$1');
+      else if (r.dmm == null) this.dDmm.textContent = on ? '— — —' : '';
+      else if (mode === 'acv') this.dDmm.textContent = r.dmm.toFixed(Math.abs(r.dmm) < 10 ? 3 : 2) + ' V~';
+      else this.dDmm.textContent = (r.dmm >= 0 ? ' ' : '') + r.dmm.toFixed(Math.abs(r.dmm) < 10 ? 3 : 2) + ' V';
+      const nd = r.needle || { acv: 0, aca: 0 };
+      for (const [d, f, over] of [[this.acvDial, nd.acv, nd.acvOver], [this.acaDial, nd.aca, nd.acaOver]]) {
+        d.needle.setAttribute('transform', `rotate(${(-50 + 100 * miScale(Math.min(f, 1.06))).toFixed(2)} ${d.cx} ${d.cy})`);
+        d.over.classList.toggle('on', !!over);
+      }
       this.dA1.textContent = r.a1 == null ? '' : (r.a1 * 1000).toFixed(2) + ' mA';
       this.dA2.textContent = r.a2 == null ? '' : (r.a2 * 1000).toFixed(2) + ' mA';
       // LED glow
