@@ -1,6 +1,6 @@
 // Offline support. Every page and script is stored on the first visit, so the app keeps
 // working with no internet. When online, the newest version always loads first.
-const VERSION = 'bn-14';
+const VERSION = 'bn-15';
 const FILES = [
   "./",
   "about.html",
@@ -32,6 +32,12 @@ const FILES = [
   "js/analog/engine.js",
   "js/analog/presets.js",
   "js/analog/schematic.js",
+  "js/analog/meters.js",
+  "js/analog/liveschem.js",
+  "js/analog/analyse.js",
+  "js/analog/plot.js",
+  "js/analog/scope.js",
+  "js/analog/tour.js",
   "js/breadboard.js",
   "js/digital-lab.js",
   "js/digital/autobuild.js",
@@ -60,6 +66,9 @@ const FILES = [
   "js/shared/wide.js",
   "js/shared/viewlock.js",
   "js/shared/site.js",
+  "js/shared/projects.js",
+  "js/shared/help.js",
+  "js/shared/features.js",
   "js/toolkit.js",
   "kmap.html",
   "logic-bench.html",
