@@ -4,7 +4,7 @@
 // list into a self-test: name each numbered part, then reveal.
 import { el } from '../shared/site.js';
 
-export function anatomyViewer({ figure, parts, extraToggles = [] }) {
+export function anatomyViewer({ figure, parts, extraToggles = [], prompt = 'Tap any part of the transformer, or a name in the list, to see what it does.' }) {
   const root = el('div', { class: 'an' });
   const ids = Object.keys(parts);
   let sel = null, hideNames = false;
@@ -30,7 +30,7 @@ export function anatomyViewer({ figure, parts, extraToggles = [] }) {
     figure.classList.toggle('has-sel', !!id);
     btns.forEach((b, i) => b.setAttribute('aria-pressed', String(ids[i] === id)));
     if (!id) {
-      card.replaceChildren(el('p', { class: 'an-empty' }, 'Tap any part of the transformer, or a name in the list, to see what it does.'));
+      card.replaceChildren(el('p', { class: 'an-empty' }, prompt));
       return;
     }
     const p = parts[id];

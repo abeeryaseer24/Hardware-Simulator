@@ -62,7 +62,8 @@
 .wv-key.w-volt i { background: var(--hw-volt); }
 .wv-key.w-link i { background: var(--hw-link); height: 5px; }
 
-:root { --hw-series: #e39a26; --hw-return: #c9d3d6; --hw-volt: #2fc2ae; --hw-link: #e5484d; }
+:root { --hw-series: #e39a26; --hw-return: #c9d3d6; --hw-volt: #2fc2ae; --hw-link: #e5484d; --hw-field: #a6d55a; }
+.wv-key.w-field i { background: var(--hw-field); }
 
 /* equipment */
 .hw-box { fill: rgba(255, 255, 255, .025); stroke: rgba(230, 236, 238, .3); stroke-width: 1.2; }
@@ -77,6 +78,13 @@
 .hw-dot { fill: rgba(230, 236, 238, .8); }
 .hw-mech { stroke: rgba(230, 236, 238, .35); stroke-width: 1.2; stroke-dasharray: 4 4; }
 .hw-arrow { fill: rgba(230, 236, 238, .8); }
+.hw-sym--thick { stroke-width: 4; }
+.hw-res { fill: none; stroke: rgba(230, 236, 238, .75); stroke-width: 1.8; stroke-linejoin: round; }
+.hw-handle { stroke: #f2c57a; stroke-width: 3; stroke-linecap: round; }
+.hw-lead--int { stroke-dasharray: 3 3; opacity: .7; }
+.hw-brush { fill: #4a4f52; stroke: rgba(230, 236, 238, .7); stroke-width: 1.2; }
+.hw-shaft { stroke: rgba(230, 236, 238, .6); stroke-width: 1.6; }
+.hw-t--machine { font-family: var(--f-body); font-size: 22px; font-weight: 600; fill: #e6ecee; }
 .hw-meter { fill: #0b1316; stroke: rgba(230, 236, 238, .7); stroke-width: 1.8; }
 .hw-post { fill: #b08a3e; stroke: #f0d58a; stroke-width: 1.4; }
 .hw-post-c { fill: #3a2c10; }
@@ -99,6 +107,7 @@
 .w-return .wv-line { stroke: var(--hw-return); }
 .w-volt .wv-line { stroke: var(--hw-volt); }
 .w-link .wv-line { stroke: var(--hw-link); stroke-width: 5; }
+.w-field .wv-line { stroke: var(--hw-field); }
 .wv-wire.is-dim .wv-line { opacity: .16; }
 .wv-wire.is-hi .wv-line, .wv-wire.is-now .wv-line { stroke-width: 5; filter: drop-shadow(0 0 5px currentColor); }
 .wv-wire.is-now .wv-line { animation: wv-pulse 1s ease-in-out infinite; }
@@ -241,3 +250,47 @@
   .hw-sheet, .hw-qa, .lab-head { background: #fff !important; border-color: #999 !important; }
   .hw-qa { break-inside: avoid; }
 }
+
+/* ---------------- DC machines: anatomy drawing ---------------- */
+.an-yoke { fill: #4c565b; stroke: #262d31; stroke-width: 1.2; }
+.an-polecore { fill: #66737a; stroke: #2a3236; stroke-width: 1.2; }
+.an-shoe { fill: #73818a; }
+.an-coil { fill: url(#cuDC); stroke: #5a2e10; stroke-width: .8; }
+.an-gap { fill: none; stroke: rgba(47, 194, 174, .35); stroke-width: 5; }
+.an-armcore { fill: #5d6a70; stroke: #2a3236; stroke-width: 1.2; }
+.an-slot { fill: #1c2326; }
+.an-cond { fill: #d9904a; stroke: #6b3814; stroke-width: .8; }
+.an-comm { fill: #b8742f; stroke: #5a2e10; stroke-width: 1.2; }
+.an-mica { stroke: #2a1a0c; stroke-width: 1.6; }
+.an-brushc { fill: #3a3f42; stroke: #9aa3a7; stroke-width: 1; }
+.an-spring { stroke: #9aa3a7; stroke-width: 1.5; stroke-dasharray: 2 2; }
+.an-shaftc { fill: #8b979c; stroke: #2c3439; stroke-width: 1.4; }
+.an-key { fill: #2c3439; }
+.an-pole-l { fill: #f2c57a; font-family: var(--f-mono); font-size: 16px; font-weight: 600; text-anchor: middle; pointer-events: none; }
+
+/* ---------------- explorers (interactive models) ---------------- */
+.hw-explore { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .hw-explore { grid-template-columns: 1fr; } }
+.hw-explore-in, .hw-explore-out { display: grid; gap: 10px; min-width: 0; }
+.hw-sl-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: .84rem; color: var(--ink-2); }
+.hw-sl-row .hw-sl { grid-column: 1 / -1; width: 100%; accent-color: rgb(var(--glow)); height: 28px; }
+.hw-sl-v { font-family: var(--f-mono); font-size: .8rem; color: var(--ink); }
+.hw-plot { width: 100%; height: auto; background: var(--stage); border: 1px solid rgba(255, 255, 255, .1); }
+.hw-axis { fill: none; stroke: rgba(230, 236, 238, .5); stroke-width: 1.2; }
+.hw-grid { stroke: rgba(230, 236, 238, .07); }
+.hw-tick { fill: #8fa0a6; font-family: var(--f-mono); font-size: 10px; }
+.hw-curve { fill: none; stroke: var(--hw-series); stroke-width: 2.4; }
+.hw-line2 { fill: none; stroke: var(--hw-field); stroke-width: 2; }
+.hw-tangent { fill: none; stroke: rgba(230, 236, 238, .55); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.hw-pt { fill: var(--hw-volt); stroke: #fff; stroke-width: 1.5; }
+.hw-kpis > div.is-ok b { color: var(--ok); }
+.hw-kpis > div.is-bad b { color: var(--bad); }
+:root[data-theme="dark"] .hw-kpis > div.is-ok b { color: #5fd38f; }
+:root[data-theme="dark"] .hw-kpis > div.is-bad b { color: #ff7b72; }
+.hw-legend2 { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .76rem; color: var(--muted); }
+.hw-legend2 span::before { content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 6px; vertical-align: middle; }
+.hw-legend2 .k-curve::before { background: var(--hw-series); }
+.hw-legend2 .k-line2::before { background: var(--hw-field); }
+.hw-legend2 .k-tan::before { background: repeating-linear-gradient(90deg, rgba(230, 236, 238, .6) 0 4px, transparent 4px 7px); }
+
+.hw-grid > .hw-card:has(.hw-explore), .hw-grid > .hw-card:has(.hw-calc) { grid-column: 1 / -1; }
